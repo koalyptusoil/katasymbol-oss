@@ -34,12 +34,12 @@ public sealed partial class MainWindow
             return n;
         }
 
-        var x = PropertyNumber("X", o.X, 0, (document.AutoLength ? 300 : document.LengthMm) - o.Width, v => o.X = v);
+        var x = PropertyNumber("X", o.X, 0, (document.AutoLength ? document.MaxEditableLengthMm : document.EditableLengthMm) - o.Width, v => o.X = v);
         var y = PropertyNumber("Y", o.Y, 0, document.HeightMm - o.Height, v => o.Y = v);
-        var w = PropertyNumber("Width", o.Width, .25, document.LengthMm - o.X, v =>
+        var w = PropertyNumber("Width", o.Width, .25, document.EditableLengthMm - o.X, v =>
         {
             o.Width = v;
-            x.Maximum = (decimal)(document.LengthMm - v);
+            x.Maximum = (decimal)(document.EditableLengthMm - v);
         });
         var h = PropertyNumber("Height", o.Height, .25, document.HeightMm - o.Y, v =>
         {
@@ -51,12 +51,12 @@ public sealed partial class MainWindow
         {
             if (canvas.Selected < 0 || canvas.Selected >= document.Objects.Count || document.Objects[canvas.Selected] != o)
                 return;
-            w.Maximum = (decimal)(document.LengthMm - o.X);
+            w.Maximum = (decimal)(document.EditableLengthMm - o.X);
             w.Value = (decimal)o.Width;
-            x.Maximum = (decimal)((document.AutoLength ? 300 : document.LengthMm) - o.Width);
+            x.Maximum = (decimal)((document.AutoLength ? document.MaxEditableLengthMm : document.EditableLengthMm) - o.Width);
             x.Value = (decimal)o.X;
         };
-        x.ValueChanged += (_, _) => w.Maximum = (decimal)(document.LengthMm - o.X);
+        x.ValueChanged += (_, _) => w.Maximum = (decimal)(document.EditableLengthMm - o.X);
         y.ValueChanged += (_, _) => h.Maximum = (decimal)(document.HeightMm - o.Y);
         inspector.Children.Add(TwoFields("X · mm", x, "Y · mm", y));
         inspector.Children.Add(TwoFields("Width · mm", w, "Height · mm", h));
@@ -101,16 +101,87 @@ public sealed partial class MainWindow
                 Changed();
             };
             inspector.Children.Add(Field("Alignment", align));
-            inspector.Children.Add(Text(document.AutoLength ? "The longest line sets the text width. Artwork and locked or hidden layers keep their bounds and can set the minimum label length." : "Text wraps inside its box. Oversized text is clipped, as shown on the label. Resize the box or reduce text size to fit.", 11, "#74816D"));
+            inspector.Children.Add(Text(document.AutoLength ? "The longest line sets the text width. Artwork and locked or hidden layers keep their bounds and can set the minimum label length." : "Text wraps inside its box. Oversized text is clipped, as shown on the label. Resize the box or reduce text size to fit.", 11, UiTheme.Subtle));
         }
         else if (o.Kind == "border")
             inspector.Children.Add(Field("Line width · mm", PropertyNumber("Stroke", o.StrokeMm, .05, 5, v => o.StrokeMm = v, .05)));
+        else if (o.Kind == "barcode")
+        {
+            var currentSpec = BarcodeSymbologies.Get(o.Symbology);
+            var symbologyBox = new ComboBox
+            {
+                Name = "BarcodeSymbology",
+                ItemsSource = BarcodeSymbologies.All,
+                SelectedItem = currentSpec,
+                HorizontalAlignment = HorizontalAlignment.Stretch
+            };
+            var payloadBox = new TextBox
+            {
+                Name = "BarcodePayload",
+                Text = o.Text,
+                MaxLength = 2000,
+                Watermark = currentSpec.Hint
+            };
+            var barcodeFeedback = Text("", 11, UiTheme.Subtle);
+
+            void UpdateBarcodeFeedback()
+            {
+                if (BarcodeRenderer.TryLayout(o, document.Profile.DotsPerMm, out var info, out var err))
+                {
+                    barcodeFeedback.Text = info.Summary;
+                    barcodeFeedback.Foreground = Brush(UiTheme.Muted);
+                }
+                else
+                {
+                    barcodeFeedback.Text = err ?? "Invalid barcode.";
+                    barcodeFeedback.Foreground = Brush(UiTheme.Danger);
+                }
+            }
+
+            symbologyBox.SelectionChanged += (_, _) =>
+            {
+                if (loading || symbologyBox.SelectedItem is not BarcodeSpec next || next.Id == o.Symbology)
+                    return;
+                var oldSpec = BarcodeSymbologies.Get(o.Symbology);
+                PushUndo();
+                o.Symbology = next.Id;
+                if (o.Text == oldSpec.DefaultPayload)
+                    o.Text = next.DefaultPayload;
+                if (!next.Is2D && o.Width < o.Height * 2)
+                    o.Width = Math.Min(document.EditableLengthMm - o.X, Math.Max(o.Width, Math.Min(document.EditableLengthMm - o.X, 24)));
+                Changed();
+                RefreshInspector();
+            };
+
+            payloadBox.TextChanged += (_, _) =>
+            {
+                var value = payloadBox.Text ?? "";
+                if (loading || value == o.Text)
+                    return;
+                PushUndo();
+                o.Text = value;
+                Changed();
+                UpdateBarcodeFeedback();
+            };
+
+            var previousRefresh = refreshSizeFields;
+            refreshSizeFields = () =>
+            {
+                previousRefresh?.Invoke();
+                UpdateBarcodeFeedback();
+            };
+
+            UpdateBarcodeFeedback();
+            inspector.Children.Add(Field("Symbology", symbologyBox));
+            inspector.Children.Add(Field("Value", payloadBox));
+            inspector.Children.Add(barcodeFeedback);
+        }
         else
-            inspector.Children.Add(Text("Artwork keeps its proportions inside this box.", 12, "#74816D"));
+            inspector.Children.Add(Text("Artwork keeps its proportions inside this box.", 12, UiTheme.Subtle));
         inspector.Children.Add(Row(Button("Center X", () =>
         {
             PushUndo();
-            o.X = (document.LengthMm - o.Width) / 2;
+            o.X = (document.EditableLengthMm - o.Width) / 2;
             Changed();
             RefreshInspector();
         }), Button("Center Y", () =>

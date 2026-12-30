@@ -21,9 +21,28 @@ public sealed partial class MainWindow
     bool refreshingLayers;
     LayerRow? draggedLayer, dropLayer;
     Point dragStart;
-    static string LayerName(LabelObject o) => o.Name.Length > 0 ? o.Name : o.Kind == "text" ? (o.Text.Split('\n')[0].Trim() is { Length: > 0 } text ? text[..Math.Min(text.Length, 40)] : "Empty text") : o.Kind == "image" ? "Artwork" : "Border";
+    static string LayerName(LabelObject o)
+    {
+        if (o.Name.Length > 0)
+            return o.Name;
+        if (o.Kind == "text")
+            return o.Text.Split('\n')[0].Trim() is { Length: > 0 } text ? text[..Math.Min(text.Length, 40)] : "Empty text";
+        if (o.Kind == "barcode")
+        {
+            var label = BarcodeSymbologies.Get(o.Symbology).Label;
+            var value = o.Text.Split('\n')[0].Trim();
+            return value.Length > 0 ? $"{label}: {value[..Math.Min(value.Length, 24)]}" : label;
+        }
+
+        return o.Kind == "image" ? "Artwork" : "Border";
+    }
     Control LayersPanel()
     {
+        layerList.AddHandler(RequestBringIntoViewEvent, (_, e) =>
+        {
+            if (refreshingLayers)
+                e.Handled = true;
+        });
         layerList.SelectionChanged += (_, _) =>
         {
             if (!refreshingLayers && layerList.SelectedItem is LayerRow row)
@@ -37,7 +56,7 @@ public sealed partial class MainWindow
             foreach (var row in layerRows)
             {
                 row.BorderThickness = new Thickness(0, 1, 0, 0);
-                row.BorderBrush = row == dropLayer ? Brush("#2F6844") : Brushes.Transparent;
+                row.BorderBrush = row == dropLayer ? Brush(UiTheme.Accent) : Brushes.Transparent;
             }
 
             e.Handled = true;
@@ -63,7 +82,7 @@ public sealed partial class MainWindow
         var duplicate = Button("Copy", Duplicate);
         ToolTip.SetTip(duplicate, "Duplicate layer");
         var delete = Button("Delete", Delete);
-        return Column(Text("LAYERS", 11, "#6D8067"), Text("Front to back · drag the type icon to reorder", 11, "#74816D"), layerList, Row(up, down, duplicate, delete));
+        return Column(Text("Front to back · drag the type icon to reorder", 11, UiTheme.Subtle), layerList, Row(up, down, duplicate, delete));
     }
 
     void SelectLayer(LabelObject item)
@@ -107,12 +126,12 @@ public sealed partial class MainWindow
 
             foreach (var row in layerRows)
             {
-                row.Background = canvas.Selected >= 0 && canvas.Selected < document.Objects.Count && row.Object == document.Objects[canvas.Selected] ? Brush("#DCEBDD") : Brushes.Transparent;
+                row.Background = canvas.Selected >= 0 && canvas.Selected < document.Objects.Count && row.Object == document.Objects[canvas.Selected] ? Brush(UiTheme.AccentSoft) : Brushes.Transparent;
                 row.Visibility.IsChecked = row.Object.Visible;
                 row.Lock.IsChecked = row.Object.Locked;
                 if (!row.NameEditor.IsKeyboardFocusWithin && row.NameEditor.Text != LayerName(row.Object))
                     row.NameEditor.Text = LayerName(row.Object);
-                row.NameEditor.Foreground = Brush(row.Object.Visible ? "#213B2A" : "#899285");
+                row.NameEditor.Foreground = Brush(row.Object.Visible ? UiTheme.Ink : "#94A3B8");
                 ToolTip.SetTip(row.Visibility, row.Object.Visible ? "Hide layer (also excludes it from print)" : "Show layer");
                 ToolTip.SetTip(row.Lock, row.Object.Locked ? "Unlock layer" : "Lock layer");
             }
@@ -250,7 +269,7 @@ public sealed partial class MainWindow
             };
             Icon = new TextBlock
             {
-                Text = item.Kind == "text" ? "T" : item.Kind == "image" ? "▧" : "▱",
+                Text = item.Kind == "text" ? "T" : item.Kind == "barcode" ? "▦" : item.Kind == "image" ? "▧" : "▱",
                 FontSize = 16,
                 FontWeight = FontWeight.Bold,
                 VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,

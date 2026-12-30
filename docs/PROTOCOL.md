@@ -118,3 +118,46 @@ system printing embeds it into a physically sized PDF with interpolation disable
 Windows draws the rotated raster at physical size through its installed printer
 driver. Native Linux connection code is isolated under `Printing/Linux`; its
 framed command/session logic remains independent of the transport.
+
+## Phomemo protocol (`PrintMaster.apk`)
+
+Phomemo label makers are supported via two direct engines (`phomemo-d` and
+`phomemo-m`) implemented in `PhomemoProtocol.cs` and wrapped behind `PhomemoWire`
+and `IRawTransport`:
+
+* **APK evidence**: Model names, series groupings, and serial prefixes come from
+  `assets/DefaultPrinter.json` and `assets/DefaultTypeGroup.json`; stock sizes
+  come from `assets/localPaper.json`. Intact command tables and static constants
+  in `classes12.dex` (`InsGet`, `InsSet`, `InsOther`, `*Printer.<clinit>`, and
+  `BluetoothService`) confirm the `1f 11` query/config prefix, `1b 40` init,
+  `1b 64 <feed>` per-model feed lines, `1f 11 3c` cutter command (`P3200`,
+  `P780BT`), `1f f0 05 00` / `1f f0 03 00` M-series footer (`E6000Printer`), and
+  SPP UUID `00001101-0000-1000-8000-00805F9B34FB`. Native symbol analysis of
+  `lib/arm64-v8a/libXBitmap.so` (`_Z6mat2Nv`) confirms MSB-first bit packing.
+  Other Dalvik method bodies in `PrintMaster.apk` are packed by iJiami, so exact
+  header/status framing is cross-checked against public reverse-engineered
+  references (`vivier/phomemo-tools`, `polskafan/phomemo_d30`).
+* **Raster format**: ESC/POS `GS v 0` (`1d 76 30 00 xL xH yL yH`), MSB-first
+  with `1` = black dot, rotated 90° CCW (`line = width - 1 - x`, matching
+  `Rasterizer.Pdf` and verified on a physical Phomemo Q30 so labels are not
+  horizontally mirrored), vertically centered across the printhead, and chunked
+  into blocks of at most 255 lines.
+* **Headers & footers**:
+  * `phomemo-m` (M110/M120/M150/M100/M200/M220/M221/M330/M420/E600S/E8000):
+    speed `1b 4e 0d 05`, density `1b 4e 04 <density>`, media mode `1f 11 0a`
+    (die-cut) or `1f 11 0b` (continuous), footer `1f f0 05 00 1f f0 03 00`.
+  * `phomemo-d` (D30/Q30/P12/P1000/A30/P15/D50/P50/D480BT/D680BT/P780BT/etc.):
+    init `1b 40`, density `1f 11 02 <density>`, heat `1f 11 37 <heat>`, media mode
+    `1f 11 0a`/`0b`, setup `1f 11 24 00`, per-model footer (`1b 64 <feed>` and/or
+    `1f 11 3c`).
+* **Status queries**: Sends `1f 11 12` (cover), `1f 11 11` (paper), `1f 11 13`
+  (temperature), and `1f 11 08` (battery) and parses `1a <type> <value>` replies.
+* **Linux transports**: Classic RFCOMM (`PhomemoClassicTransport`), BlueZ GATT
+  BLE (`PhomemoBleTransport`: `ff03`/`ff02`, `ae02`/`ae01`, `ffe1`/`ffe2`,
+  `ffe1`/`ffe1`, `ff01`/`ff02`, `ffe1`/`ffe9`), and USB (`PhomemoUsbTransport`:
+  `/dev/usb/lpN` and raw-mode CDC-ACM `/dev/ttyACMN`).
+* **Non-QuinPrinter models**: `B246D`, `M128`, `M20 Pro`, and `PM-201` use
+  separate protocols in the APK and are routed to `cups` (system driver).
+
+Phomemo profiles are covered by automated protocol, raster, status, and session
+tests, and remain pending physical hardware certification.

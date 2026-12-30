@@ -44,7 +44,7 @@ public static class Installer
         [Desktop Entry]
         Type=Application
         Name=Label Studio
-        Comment=Design and print Katasymbol and Supvan labels
+        Comment=Design and print Katasymbol, Supvan, and Phomemo labels
         Exec="{Escape(destination)}" %f
         TryExec={destination}
         Icon=printer

@@ -13,6 +13,7 @@ public sealed partial class LabelCanvas : Decorator
 {
     public LabelDocument Document { get; set; } = new();
     public int Selected { get; set; } = 0;
+    public IReadOnlyList<BarcodeIssue> BarcodeIssues { get; set; } = [];
     public bool ShowDots
     {
         get; set;
@@ -217,12 +218,12 @@ public sealed partial class LabelCanvas : Decorator
         using (context.PushClip(box))
         {
             foreach (var rect in geometry.Selection(editor.SelectionStart, editor.SelectionEnd))
-                context.DrawRectangle(new SolidColorBrush(Color.FromArgb(75, 40, 140, 85)), null, new Rect(box.X + rect.X * ratio, box.Y + rect.Y * ratio, rect.Width * ratio, rect.Height * ratio));
+                context.DrawRectangle(new SolidColorBrush(Color.FromArgb(72, 13, 82, 158)), null, new Rect(box.X + rect.X * ratio, box.Y + rect.Y * ratio, rect.Width * ratio, rect.Height * ratio));
             if (caretVisible)
             {
                 var caret = geometry.Caret(editor.CaretIndex);
                 var x = box.X + caret.X * ratio;
-                context.DrawLine(new Pen(new SolidColorBrush(Color.Parse("#237345")), 1.5), new Point(x, box.Y + caret.Y * ratio), new Point(x, box.Y + caret.Bottom * ratio));
+                context.DrawLine(new Pen(new SolidColorBrush(Color.Parse(UiTheme.Accent)), 1.5), new Point(x, box.Y + caret.Y * ratio), new Point(x, box.Y + caret.Bottom * ratio));
             }
         }
     }
@@ -245,9 +246,14 @@ public sealed partial class LabelCanvas : Decorator
     public override void Render(DrawingContext context)
     {
         base.Render(context);
-        context.DrawRectangle(new SolidColorBrush(Color.Parse("#E8ECE7")), null, Bounds.WithX(0).WithY(0));
+        context.DrawRectangle(new SolidColorBrush(Color.Parse(UiTheme.CanvasBg)), null, Bounds.WithX(0).WithY(0));
+        var gridDot = new SolidColorBrush(Color.Parse("#C8D1DD"));
+        for (double gx = 12; gx < Bounds.Width; gx += 24)
+            for (double gy = 12; gy < Bounds.Height; gy += 24)
+                context.DrawRectangle(gridDot, null, new Rect(gx, gy, 1.5, 1.5));
+
         Geometry(Bounds.Size);
-        context.DrawRectangle(new SolidColorBrush(Color.Parse("#CCD4CC")), null, paper.Translate(new Vector(0, 5)), 2, 2);
+        context.DrawRectangle(new SolidColorBrush(Color.Parse("#C4CDD9")), null, paper.Translate(new Vector(0, 5)), 2, 2);
         context.DrawRectangle(Brushes.White, null, paper);
         if (bitmap != null)
         {
@@ -257,34 +263,75 @@ public sealed partial class LabelCanvas : Decorator
             context.DrawImage(display, new Rect(display.Size), paper);
         }
 
-        context.DrawRectangle(null, new Pen(new SolidColorBrush(Color.Parse("#B4BFB3")), 1), paper);
-        var rulerPen = new Pen(new SolidColorBrush(Color.Parse("#9BAA9A")), 1);
+        context.DrawRectangle(null, new Pen(new SolidColorBrush(Color.Parse("#9AA7B8")), 1), paper);
+        if (Document.CableFlag)
+        {
+            double frontRight = paper.X + Document.FlagLengthMm * scale;
+            double backLeft = paper.X + Document.BackFlagStartMm * scale;
+            var wrapRect = new Rect(frontRight, paper.Y, Math.Max(0, backLeft - frontRight), paper.Height);
+            if (wrapRect.Width > 0.5)
+            {
+                context.DrawRectangle(new SolidColorBrush(Color.FromArgb(24, 13, 82, 158)), null, wrapRect);
+                var hatchPen = new Pen(new SolidColorBrush(Color.FromArgb(44, 13, 82, 158)), 1);
+                using (context.PushClip(wrapRect))
+                {
+                    for (double x = wrapRect.X - wrapRect.Height; x < wrapRect.Right; x += 9)
+                        context.DrawLine(hatchPen, new Point(x, wrapRect.Bottom), new Point(x + wrapRect.Height, wrapRect.Y));
+                }
+
+                if (wrapRect.Width >= 44)
+                    Text(context, $"Ø {Document.CableDiameterMm:0.#} mm", new Point(wrapRect.X + 4, wrapRect.Y + 3), 10, UiTheme.Accent);
+            }
+
+            var foldPen = new Pen(new SolidColorBrush(Color.Parse(UiTheme.Accent)), 1.25, dashStyle: DashStyle.Dash);
+            context.DrawLine(foldPen, new Point(frontRight, paper.Y - 5), new Point(frontRight, paper.Bottom + 5));
+            context.DrawLine(foldPen, new Point(backLeft, paper.Y - 5), new Point(backLeft, paper.Bottom + 5));
+            Text(context, "FRONT", new Point(paper.X + 2, paper.Bottom + 4), 10, UiTheme.Accent);
+            Text(context, Document.CableFlagMirror ? "BACK · mirrored" : "BACK", new Point(backLeft + 2, paper.Bottom + 4), 10, UiTheme.Muted);
+        }
+
+        foreach (var issue in BarcodeIssues)
+        {
+            if (!issue.Object.Visible)
+                continue;
+            var warnRect = ObjectRect(issue.Object);
+            context.DrawRectangle(new SolidColorBrush(Color.FromArgb(26, 198, 40, 40)), new Pen(new SolidColorBrush(Color.Parse(UiTheme.Danger)), 1.5, dashStyle: DashStyle.Dash), warnRect);
+            var badge = new Rect(warnRect.X + 2, warnRect.Y + 2, 14, 14);
+            context.DrawRectangle(new SolidColorBrush(Color.Parse(UiTheme.Danger)), null, badge, 3, 3);
+            Text(context, "!", new Point(badge.X + 5, badge.Y - 1), 11, "#FFFFFF");
+        }
+
+        var rulerPen = new Pen(new SolidColorBrush(Color.Parse("#8C99AA")), 1);
         for (var mm = 0; mm <= Document.LengthMm; mm += 5)
         {
             var x = paper.X + mm * scale;
             context.DrawLine(rulerPen, new Point(x, paper.Y - 9), new Point(x, paper.Y - (mm % 10 == 0 ? 18 : 13)));
             if (mm % 10 == 0)
-                Text(context, mm.ToString(), new Point(x - 6, paper.Y - 35), 10, "#687966");
+                Text(context, mm.ToString(), new Point(x - 6, paper.Y - 35), 10, "#5A687A");
         }
 
         for (var mm = 0; mm <= Document.HeightMm; mm += 5)
         {
             var y = paper.Y + mm * scale;
             context.DrawLine(rulerPen, new Point(paper.X - 9, y), new Point(paper.X - 16, y));
-            Text(context, mm.ToString(), new Point(paper.X - 36, y - 7), 10, "#687966");
+            Text(context, mm.ToString(), new Point(paper.X - 36, y - 7), 10, "#5A687A");
         }
 
         if (Selected >= 0 && Selected < Document.Objects.Count && Document.Objects[Selected].Visible)
         {
             var r = ObjectRect(Document.Objects[Selected]);
-            context.DrawRectangle(null, new Pen(new SolidColorBrush(Color.Parse("#237345")), 1.5, dashStyle: DashStyle.Dash), r);
+            context.DrawRectangle(null, new Pen(new SolidColorBrush(Color.Parse(UiTheme.Accent)), 1.5, dashStyle: DashStyle.Dash), r);
             var handle = new Rect(r.Right - 5, r.Bottom - 5, 10, 10);
             if (!Document.Objects[Selected].Locked && !IsEditingText)
-                context.DrawRectangle(Brushes.White, new Pen(new SolidColorBrush(Color.Parse("#237345")), 2), handle, 2, 2);
+                context.DrawRectangle(Brushes.White, new Pen(new SolidColorBrush(Color.Parse(UiTheme.Accent)), 2), handle, 2, 2);
         }
 
         DrawTextEditing(context);
-        Text(context, $"{Document.LengthMm:g} × {Document.HeightMm:g} mm   ·   {Raster?.Width} × {Raster?.Height} dots", new Point(Math.Max(12, paper.X), paper.Bottom + 20), 12, "#52644F");
+        var footerY = Document.CableFlag ? paper.Bottom + 24 : paper.Bottom + 20;
+        var dimsText = Document.CableFlag
+            ? $"{Document.LengthMm:0.#} × {Document.HeightMm:g} mm  (2 × {Document.FlagLengthMm:0.#} mm + Ø {Document.CableDiameterMm:0.#} mm wrap)   ·   {Raster?.Width} × {Raster?.Height} dots"
+            : $"{Document.LengthMm:g} × {Document.HeightMm:g} mm   ·   {Raster?.Width} × {Raster?.Height} dots";
+        Text(context, dimsText, new Point(Math.Max(12, paper.X), footerY), 12, "#475569");
     }
 
     static void Text(DrawingContext c, string value, Point p, double size, string color)
@@ -350,14 +397,15 @@ public sealed partial class LabelCanvas : Decorator
         var dy = (point.Y - start.Y) / scale;
         var o = Document.Objects[Selected];
         double Snap(double v) => (e.KeyModifiers & KeyModifiers.Alt) != 0 ? v : Math.Round(v * 4) / 4;
+        var maxX = Document.EditableLengthMm;
         if (resizing)
         {
-            o.Width = Math.Clamp(Snap(original.Width + dx), .25, Document.LengthMm - o.X);
+            o.Width = Math.Clamp(Snap(original.Width + dx), .25, maxX - o.X);
             o.Height = Math.Clamp(Snap(original.Height + dy), .25, Document.HeightMm - o.Y);
         }
         else
         {
-            o.X = Math.Clamp(Snap(original.X + dx), 0, Document.LengthMm - o.Width);
+            o.X = Math.Clamp(Snap(original.X + dx), 0, maxX - o.Width);
             o.Y = Math.Clamp(Snap(original.Y + dy), 0, Document.HeightMm - o.Height);
         }
 
@@ -395,7 +443,7 @@ public sealed partial class LabelCanvas : Decorator
         if (dx == 0 && dy == 0)
             return;
         BeforeEdit?.Invoke();
-        o.X = Math.Clamp(o.X + dx, 0, Document.LengthMm - o.Width);
+        o.X = Math.Clamp(o.X + dx, 0, Document.EditableLengthMm - o.Width);
         o.Y = Math.Clamp(o.Y + dy, 0, Document.HeightMm - o.Height);
         Edited?.Invoke();
         FinishedEdit?.Invoke();

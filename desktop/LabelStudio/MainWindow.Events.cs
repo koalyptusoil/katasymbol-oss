@@ -24,7 +24,27 @@ public sealed partial class MainWindow
             if (loading)
                 return;
             PushUndo();
-            document.LengthMm = (double)(length.Value ?? 40);
+            if (document.CableFlag)
+            {
+                var oldBackStart = document.BackFlagStartMm;
+                var flagMm = (double)(length.Value ?? 20);
+                var nextTotal = Math.Clamp(document.RoundUpToDots(2 * flagMm + document.CableWrapMm), document.MinTotalLengthMm, 300);
+                document.LengthMm = nextTotal;
+                if (!document.CableFlagMirror)
+                {
+                    var delta = document.BackFlagStartMm - oldBackStart;
+                    foreach (var o in document.Objects)
+                    {
+                        if (o.X >= oldBackStart - 0.01)
+                            o.X = Math.Clamp(o.X + delta, 0, document.LengthMm - o.Width);
+                    }
+                }
+            }
+            else
+            {
+                document.LengthMm = (double)(length.Value ?? 40);
+            }
+
             document.HeightMm = (double)(height.Value ?? 12);
             FitObjects();
             Changed();
@@ -42,6 +62,101 @@ public sealed partial class MainWindow
             document.AutoLength = autoLength.IsChecked == true;
             Changed();
             RefreshInspector();
+        };
+        cableFlag.IsCheckedChanged += (_, _) =>
+        {
+            if (loading)
+                return;
+            canvas.EndTextEdit();
+            PushUndo();
+            if (cableFlag.IsChecked == true)
+            {
+                var wrap = Math.PI * document.CableDiameterMm;
+                var maxFlag = Math.Floor(((300 - wrap) / 2) * 4) / 4;
+                var targetFlag = Math.Clamp(document.LengthMm, 10, maxFlag);
+                document.CableFlag = true;
+                document.CableFlagMirror = true;
+                document.LengthMm = Math.Clamp(document.RoundUpToDots(2 * targetFlag + wrap), document.MinTotalLengthMm, 300);
+            }
+            else
+            {
+                if (document.CableFlagMirror)
+                    document.LengthMm = Math.Clamp(Math.Round(document.FlagLengthMm * 4) / 4, 10, 300);
+                document.CableFlag = false;
+            }
+
+            FitObjects();
+            RefreshDocument();
+            Changed();
+        };
+        cableDiameter.ValueChanged += (_, _) =>
+        {
+            if (loading)
+                return;
+            canvas.EndTextEdit();
+            PushUndo();
+            var oldFlag = document.FlagLengthMm;
+            var oldBackStart = document.BackFlagStartMm;
+            document.CableDiameterMm = (double)(cableDiameter.Value ?? 6);
+            var nextFlag = Math.Clamp(oldFlag, 5, (300 - document.CableWrapMm) / 2);
+            document.LengthMm = Math.Clamp(document.RoundUpToDots(2 * nextFlag + document.CableWrapMm), document.MinTotalLengthMm, 300);
+            if (!document.CableFlagMirror)
+            {
+                var delta = document.BackFlagStartMm - oldBackStart;
+                foreach (var o in document.Objects)
+                {
+                    if (o.X >= oldBackStart - 0.01)
+                        o.X = Math.Clamp(o.X + delta, 0, document.LengthMm - o.Width);
+                }
+            }
+
+            FitObjects();
+            RefreshDocument();
+            Changed();
+        };
+        cableMirror.IsCheckedChanged += (_, _) =>
+        {
+            if (loading)
+                return;
+            canvas.EndTextEdit();
+            PushUndo();
+            bool nextMirror = cableMirror.IsChecked == true;
+            if (!nextMirror && document.CableFlagMirror)
+            {
+                var offset = document.BackFlagStartMm;
+                var clones = new List<LabelObject>(document.Objects.Count);
+                foreach (var src in document.Objects)
+                {
+                    var clone = src.Clone();
+                    clone.X = Math.Clamp(src.X + offset, 0, Math.Max(0, document.LengthMm - clone.Width));
+                    clones.Add(clone);
+                }
+
+                document.CableFlagMirror = false;
+                document.Objects.AddRange(clones);
+            }
+            else if (nextMirror && !document.CableFlagMirror)
+            {
+                var mid = document.FlagLengthMm + document.CableWrapMm / 2;
+                var front = document.Objects.Where(o => o.X + o.Width / 2 <= mid).ToList();
+                if (front.Count > 0)
+                    document.Objects = front;
+                document.CableFlagMirror = true;
+                FitObjects();
+                canvas.Selected = Math.Min(canvas.Selected, document.Objects.Count - 1);
+            }
+
+            RefreshDocument();
+            Changed();
+        };
+        cableCenterLine.IsCheckedChanged += (_, _) =>
+        {
+            if (loading)
+                return;
+            canvas.EndTextEdit();
+            PushUndo();
+            document.CableFlagCenterLine = cableCenterLine.IsChecked == true;
+            Changed();
         };
         density.ValueChanged += (_, _) =>
         {

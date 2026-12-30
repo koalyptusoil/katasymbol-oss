@@ -12,7 +12,7 @@ public sealed partial class MainWindow
         if (busy)
             return;
         busy = true;
-        status.Foreground = Brush("#52634E");
+        status.Foreground = Brush(UiTheme.Muted);
         UpdatePrint();
         foreach (var b in connectionButtons)
             b.IsEnabled = false;
@@ -35,7 +35,7 @@ public sealed partial class MainWindow
 
     void Progress(string value) => Dispatcher.UIThread.Post(() =>
     {
-        status.Foreground = Brush("#52634E");
+        status.Foreground = Brush(UiTheme.Muted);
         status.Text = value;
     });
     async Task CheckAsync() => await Work(async () =>
@@ -58,6 +58,9 @@ public sealed partial class MainWindow
     {
         canvas.EndTextEdit();
         var doc = document.Clone();
+        var issues = Rasterizer.ValidateBarcodes(doc);
+        if (issues.Count > 0)
+            throw new InvalidDataException(issues[0].Message);
         var raster = Rasterizer.Render(doc);
         var address = target.Text?.Trim() ?? "";
         var transport = Transport;

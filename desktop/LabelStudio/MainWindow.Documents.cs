@@ -36,6 +36,37 @@ public sealed partial class MainWindow
         Replace(next, null);
     }
 
+    async Task OpenTemplatesAsync()
+    {
+        canvas.EndTextEdit();
+        var dialog = new TemplatesDialog(document.Clone());
+        await dialog.ShowDialog(this);
+        if (dialog.SelectedTemplate is not { } chosen)
+            return;
+        if (!await CanReplace())
+            return;
+        Replace(TemplateStore.ApplyToPrinter(chosen.Document, document.Profile), null);
+    }
+
+    async Task OpenBatchAsync()
+    {
+        canvas.EndTextEdit();
+        if (busy)
+            return;
+        var snapshot = document.Clone();
+        var address = target.Text?.Trim() ?? "";
+        var transport = Transport;
+        var ch = (int)(channel.Value ?? 1);
+        var defaultCopies = (int)(copies.Value ?? 1);
+        var dialog = new BatchDialog(snapshot, address, transport, ch, defaultCopies, msg =>
+        {
+            status.Text = msg;
+            status.Foreground = Brush(UiTheme.Muted);
+            SaveSettings();
+        });
+        await dialog.ShowDialog(this);
+    }
+
     async Task OpenAsync()
     {
         if (!await CanReplace())

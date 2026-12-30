@@ -6,6 +6,8 @@ namespace LabelStudio;
 
 public static class Rasterizer
 {
+    public static List<BarcodeIssue> ValidateBarcodes(LabelDocument doc) => BarcodeRenderer.ValidateDocument(doc);
+
     public static Raster Render(LabelDocument doc)
     {
         doc.Validate();
@@ -15,6 +17,49 @@ public static class Rasterizer
         using var bitmap = new SKBitmap((int)Math.Round(doc.LengthMm * d), (int)Math.Round(doc.HeightMm * d), SKColorType.Bgra8888, SKAlphaType.Premul);
         using var canvas = new SKCanvas(bitmap);
         canvas.Clear(SKColors.White);
+        if (doc.CableFlag && doc.CableFlagMirror)
+        {
+            int flagDots = Math.Min(bitmap.Width / 2, (int)Math.Floor(doc.FlagLengthMm * d));
+            int backOffsetDots = bitmap.Width - flagDots;
+            using var flagBitmap = new SKBitmap(flagDots, bitmap.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
+            using (var flagCanvas = new SKCanvas(flagBitmap))
+            {
+                flagCanvas.Clear(SKColors.White);
+                DrawObjects(flagCanvas, doc, d);
+                flagCanvas.Flush();
+            }
+
+            using var copyPaint = new SKPaint { FilterQuality = SKFilterQuality.None, IsAntialias = false };
+            canvas.DrawBitmap(flagBitmap, 0, 0, copyPaint);
+            canvas.DrawBitmap(flagBitmap, backOffsetDots, 0, copyPaint);
+        }
+        else
+        {
+            DrawObjects(canvas, doc, d);
+        }
+
+        if (doc.CableFlag && doc.CableFlagCenterLine)
+        {
+            int flagDots = Math.Min(bitmap.Width / 2, (int)Math.Floor(doc.FlagLengthMm * d));
+            int backOffsetDots = bitmap.Width - flagDots;
+            int centerX = bitmap.Width / 2;
+            int lineW = Math.Max(1, (int)Math.Round(0.25 * d));
+            int x0 = centerX - lineW / 2;
+            if (x0 >= flagDots && x0 + lineW <= backOffsetDots)
+            {
+                int dash = Math.Max(4, (int)Math.Round(1.0 * d));
+                using var linePaint = new SKPaint { Color = SKColors.Black, Style = SKPaintStyle.Fill, IsAntialias = false };
+                for (int y = 0; y < bitmap.Height; y += dash * 2)
+                    canvas.DrawRect(SKRect.Create(x0, y, lineW, Math.Min(dash, bitmap.Height - y)), linePaint);
+            }
+        }
+
+        canvas.Flush();
+        return Threshold(bitmap);
+    }
+
+    private static void DrawObjects(SKCanvas canvas, LabelDocument doc, double d)
+    {
         foreach (var o in doc.Objects)
         {
             if (!o.Visible)
@@ -36,6 +81,10 @@ public static class Rasterizer
                 r.Inflate(-pen.StrokeWidth / 2, -pen.StrokeWidth / 2);
                 canvas.DrawRoundRect(r, (float)d * .7f, (float)d * .7f, pen);
             }
+            else if (o.Kind == "barcode")
+            {
+                BarcodeRenderer.Draw(canvas, o, d, r);
+            }
             else if (o.Image.Length > 0)
             {
                 using var image = Decode(o.Image);
@@ -49,9 +98,6 @@ public static class Rasterizer
                 canvas.DrawBitmap(image, target, paint);
             }
         }
-
-        canvas.Flush();
-        return Threshold(bitmap);
     }
 
     public static SKBitmap Decode(string base64)

@@ -51,7 +51,7 @@ public static class SelfTests
             });
             Test("All direct profiles preserve every ink dot and checksum", () =>
             {
-                foreach (var model in Catalog.Models.Where(m => m.Engine != "cups"))
+                foreach (var model in Catalog.Models.Where(m => !m.RequiresSystemDriver && !m.IsPhomemo))
                 {
                     var w = 700;
                     var h = model.HeadDots;
@@ -538,6 +538,529 @@ public static class SelfTests
                 Check(Catalog.Identify("T0117A2410211517")?.Id == "t50m_pro");
                 Check(Catalog.Identify("Unknown") == null);
             });
+            Test("Code 128 and Code 39 encoders", () =>
+            {
+                var c128Num = BarcodeEncoder.Encode("code128", "123456");
+                Check(!c128Num.Is2D && c128Num.Height == 1 && c128Num.QuietZone == 10);
+                // Start C + 3 digit pairs + checksum + stop = 5 * 11 + 13 = 68 modules.
+                Check(c128Num.Width == 68, $"Expected Code C width 68, got {c128Num.Width}");
+
+                var c128Mix = BarcodeEncoder.Encode("code128", "AB1234CD\t");
+                Check(c128Mix.Width > 68 && c128Mix.DisplayText == "AB1234CD\t");
+                Check(!BarcodeEncoder.TryEncode("code128", "café", out _, out _));
+
+                var c39 = BarcodeEncoder.Encode("code39", "ABC-123");
+                Check(!c39.Is2D && c39.Width == 116 && c39.QuietZone == 10);
+                Check(!BarcodeEncoder.TryEncode("code39", "abc", out _, out _));
+                Check(!BarcodeEncoder.TryEncode("code39", "A*B", out _, out _));
+            });
+            Test("EAN-13, EAN-8, and UPC-A encoders and check digits", () =>
+            {
+                var ean13 = BarcodeEncoder.Encode("ean13", "590123412345");
+                Check(ean13.Width == 95 && ean13.DisplayText == "5901234123457");
+                Check(ean13.Modules[0] && !ean13.Modules[1] && ean13.Modules[2]);
+                Check(!ean13.Modules[45] && ean13.Modules[46] && !ean13.Modules[47] && ean13.Modules[48] && !ean13.Modules[49]);
+                Check(BarcodeEncoder.Encode("ean13", "5901234123457").Modules.SequenceEqual(ean13.Modules));
+                Check(!BarcodeEncoder.TryEncode("ean13", "5901234123458", out _, out _));
+
+                var ean8 = BarcodeEncoder.Encode("ean8", "9638507");
+                Check(ean8.Width == 67 && ean8.DisplayText == "96385074");
+                Check(!BarcodeEncoder.TryEncode("ean8", "96385075", out _, out _));
+
+                var upca = BarcodeEncoder.Encode("upca", "03600029145");
+                Check(upca.Width == 95 && upca.DisplayText == "036000291452");
+                Check(!BarcodeEncoder.TryEncode("upca", "036000291453", out _, out _));
+            });
+            Test("QR Code Level M structure, BCH, and Reed-Solomon", () =>
+            {
+                string[] samples = ["01234567", "HELLO", "https://example.com/café", new string('A', 200)];
+                foreach (var sample in samples)
+                {
+                    var qr = BarcodeEncoder.Encode("qr", sample);
+                    int size = qr.Width;
+                    Check(qr.Is2D && qr.Height == size && (size - 17) % 4 == 0 && qr.QuietZone == 4);
+                    // Top-left 7x7 finder outer ring and center 3x3.
+                    for (int i = 0; i < 7; i++)
+                    {
+                        Check(qr.Modules[i] && qr.Modules[6 * size + i]);
+                        Check(qr.Modules[i * size] && qr.Modules[i * size + 6]);
+                    }
+                    Check(qr.Modules[2 * size + 2] && qr.Modules[3 * size + 3] && qr.Modules[4 * size + 4]);
+                    // Timing row 6 and col 6.
+                    for (int i = 8; i < size - 8; i++)
+                        Check(qr.Modules[6 * size + i] == (i % 2 == 0) && qr.Modules[i * size + 6] == (i % 2 == 0));
+                    // Dark module.
+                    int ver = (size - 17) / 4;
+                    Check(qr.Modules[(4 * ver + 9) * size + 8]);
+
+                    foreach (var (data, ec) in QrCodeEncoder.EncodeBlocksForTest(sample))
+                        Check(QrCodeEncoder.EvaluateSyndrome(data, ec).All(b => b == 0), $"QR RS syndrome non-zero for {sample.Length} chars");
+                }
+
+                var helloBlocks = QrCodeEncoder.EncodeBlocksForTest("HELLO");
+                Check(helloBlocks[0].Data[..6].SequenceEqual(new byte[] { 0x20, 0x2B, 0x0B, 0x78, 0xCC, 0x00 }), "QR alphanumeric packing matches ISO/IEC 18004");
+            });
+            Test("Data Matrix ECC200 structure, placement, and Reed-Solomon", () =>
+            {
+                foreach (var spec in DataMatrixEncoder.SquareSymbols)
+                {
+                    var grid = new bool[spec.MatrixRows, spec.MatrixCols];
+                    var stream = new byte[spec.DataCodewords + spec.ErrorCodewords];
+                    int placed = DataMatrixEncoder.PlaceCodewords(grid, spec.MatrixRows, spec.MatrixCols, stream);
+                    Check(placed == stream.Length, $"Data Matrix {spec.SymbolSize}x{spec.SymbolSize} placed {placed} of {stream.Length}");
+                }
+
+                var ab = DataMatrixEncoder.EncodeCodewordsForTest("AB");
+                Check(ab.Spec.SymbolSize == 10 && ab.Data.SequenceEqual(new byte[] { 66, 67, 129 }));
+                var abEc = ab.Stream[ab.Spec.DataCodewords..];
+                Check(DataMatrixEncoder.EvaluateSyndrome(ab.Data, abEc).All(b => b == 0), "Data Matrix 10x10 RS syndrome zero");
+
+                string[] payloads = ["AB", "123456", "ITEM-001", new string('X', 60), new string('M', 190)];
+                foreach (var payload in payloads)
+                {
+                    var dm = BarcodeEncoder.Encode("datamatrix", payload);
+                    int size = dm.Width;
+                    Check(dm.Is2D && dm.Height == size && dm.QuietZone == 2);
+                    // Outer L-finder solid left & bottom edges.
+                    for (int i = 0; i < size; i++)
+                    {
+                        Check(dm.Modules[i * size], "Data Matrix left solid border");
+                        Check(dm.Modules[(size - 1) * size + i], "Data Matrix bottom solid border");
+                    }
+
+                    var (spec, data, stream) = DataMatrixEncoder.EncodeCodewordsForTest(payload);
+                    int blocks = spec.Blocks;
+                    int dpb = spec.DataCodewords / blocks;
+                    int epb = spec.ErrorCodewords / blocks;
+                    for (int b = 0; b < blocks; b++)
+                    {
+                        var dBlock = Enumerable.Range(0, dpb).Select(i => data[i * blocks + b]).ToArray();
+                        var eBlock = Enumerable.Range(0, epb).Select(i => stream[spec.DataCodewords + i * blocks + b]).ToArray();
+                        Check(DataMatrixEncoder.EvaluateSyndrome(dBlock, eBlock).All(s => s == 0), $"Data Matrix {spec.SymbolSize} block {b} RS syndrome zero");
+                    }
+                }
+            });
+            Test("Barcode rasterization, scannability warnings, and draft roundtrip", () =>
+            {
+                var doc = new LabelDocument
+                {
+                    LengthMm = 45,
+                    HeightMm = 12,
+                    Objects =
+                    [
+                        new() { Kind = "barcode", Symbology = "qr", X = 1, Y = 1, Width = 10, Height = 10, Text = "https://example.com" },
+                        new() { Kind = "barcode", Symbology = "code128", X = 13, Y = 1, Width = 30, Height = 10, Text = "ITEM-001" }
+                    ]
+                };
+                Check(Rasterizer.ValidateBarcodes(doc).Count == 0);
+                var raster = Rasterizer.Render(doc);
+                Check(raster.Pixels.All(p => p is 0 or 255));
+                Check(raster.Pixels.Any(p => p == 0));
+
+                // Too-small QR warns without breaking draft saving.
+                var small = doc.Clone();
+                small.Objects[0].Width = 3;
+                small.Objects[0].Height = 3;
+                Check(Rasterizer.ValidateBarcodes(small).Count == 1);
+
+                // Invalid EAN-13 warns but saves/loads cleanly as draft.
+                var badEan = new LabelDocument
+                {
+                    Objects = [new() { Kind = "barcode", Symbology = "ean13", X = 2, Y = 1, Width = 36, Height = 10, Text = "123" }]
+                };
+                Check(Rasterizer.ValidateBarcodes(badEan).Count == 1);
+                var tmp = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".labelstudio");
+                try
+                {
+                    badEan.Save(tmp);
+                    var reloaded = LabelDocument.Load(tmp);
+                    Check(reloaded.Objects[0].Symbology == "ean13" && reloaded.Objects[0].Text == "123");
+                    Check(Rasterizer.Render(reloaded).Pixels.All(p => p == 255));
+                }
+                finally
+                {
+                    File.Delete(tmp);
+                }
+
+                // Legacy v2 document without symbology field still loads cleanly.
+                var legacyJson = """{"format":"label-studio","version":2,"model_id":"e10","length_mm":40,"height_mm":12,"density":3,"gap_mm":3,"objects":[{"kind":"text","x":2,"y":2,"width":36,"height":8,"text":"Hi","font":"Sans","font_mm":4,"align":"center"}]}""";
+                var parsedOld = JsonSerializer.Deserialize<LabelDocument>(legacyJson, Catalog.Json)!;
+                parsedOld.Validate();
+            });
+            Test("Templates store, silent height scaling, and user templates", () =>
+            {
+                var e10 = Catalog.Get("e10");
+                var t50 = Catalog.Get("t50m_pro");
+                foreach (var tpl in TemplateStore.BuiltInTemplates())
+                {
+                    var adapted = TemplateStore.ApplyToPrinter(tpl.Document, e10);
+                    adapted.Validate();
+                    Check(adapted.ModelId == "e10" && adapted.HeightMm <= e10.MaxHeightMm);
+                    var r = Rasterizer.Render(adapted);
+                    Check(r.Width > 0 && r.Height > 0);
+                    TemplateStore.ApplyToPrinter(tpl.Document, t50).Validate();
+                }
+
+                var shipping = TemplateStore.BuiltInTemplates().First(t => t.Id == "shipping-address");
+                var scaled = TemplateStore.ApplyToPrinter(shipping.Document, e10);
+                Check(scaled.HeightMm == 12 && scaled.Objects.All(o => o.Y + o.Height <= 12.001));
+                var qrObj = scaled.Objects.First(o => o.Kind == "barcode");
+                Check(Math.Abs(qrObj.Width - qrObj.Height) < 0.01, "Square QR keeps 1:1 aspect when scaled");
+
+                var dir = Path.Combine(Path.GetTempPath(), "ls-tpl-" + Guid.NewGuid().ToString("N"));
+                try
+                {
+                    var savedPath = TemplateStore.SaveUserTemplate("Test Tag", scaled, dir);
+                    var all = TemplateStore.LoadAll(dir);
+                    Check(all.Any(t => !t.BuiltIn && t.Name == "Test Tag"));
+
+                    var traversalBlocked = false;
+                    try
+                    {
+                        TemplateStore.DeleteUserTemplate(Path.Combine(dir, "..", "outside.labelstudio"), dir);
+                    }
+                    catch (InvalidDataException)
+                    {
+                        traversalBlocked = true;
+                    }
+                    Check(traversalBlocked, "Path traversal outside templates dir is rejected");
+
+                    TemplateStore.DeleteUserTemplate(savedPath, dir);
+                    Check(!File.Exists(savedPath));
+                }
+                finally
+                {
+                    if (Directory.Exists(dir))
+                        Directory.Delete(dir, true);
+                }
+            });
+            Test("Batch CSV parsing, counter expansion, validation, PNG export, and safe printing", () =>
+            {
+                var csv = "\uFEFFname,code\r\n\"Alice, Jr.\",590123412345\r\n\"Bob \"\"B\"\"\",590123412346\r\nBad,123\r\n";
+                var (headers, rows) = BatchCsv.Parse(csv);
+                Check(headers.SequenceEqual(["name", "code"]) && rows.Count == 3);
+                Check(rows[0].Values["name"] == "Alice, Jr." && rows[1].Values["name"] == "Bob \"B\"" && rows[0].Values["row"] == "1");
+
+                var (_, tsvRows) = BatchCsv.Parse("sku\tlabel\nA1\tOne\nA2\tTwo\n");
+                Check(tsvRows.Count == 2 && tsvRows[1].Values["label"] == "Two");
+
+                var tpl = new LabelDocument
+                {
+                    ModelId = "e10",
+                    LengthMm = 40,
+                    HeightMm = 12,
+                    Objects =
+                    [
+                        new() { Kind = "text", X = 1, Y = 0.75, Width = 38, Height = 4.5, Text = "LOT {{n:0000}}", Font = "Sans Bold", FontMm = 3.25 },
+                        new() { Kind = "barcode", Symbology = "code128", X = 1, Y = 5.5, Width = 38, Height = 5.75, Text = "LOT-{{n:0000}}" }
+                    ]
+                };
+                var counterRecords = BatchEngine.BuildCounterRecords(new(1, 2, 3, 4));
+                var valid = BatchEngine.ValidateAll(tpl, counterRecords);
+                Check(valid.IsValid && valid.Documents.Count == 3);
+                Check(valid.Documents[2].Objects[0].Text == "LOT 0005" && valid.Documents[2].Objects[1].Text == "LOT-0005");
+
+                // Unknown placeholder check + bad EAN row check.
+                var csvTpl = new LabelDocument
+                {
+                    LengthMm = 45,
+                    HeightMm = 12,
+                    Objects =
+                    [
+                        new() { Kind = "text", X = 1, Y = 1, Width = 14, Height = 10, Text = "{{name}}", FontMm = 3.5 },
+                        new() { Kind = "barcode", Symbology = "ean13", X = 16, Y = 1, Width = 28, Height = 10, Text = "{{code}}" }
+                    ]
+                };
+                var csvValidation = BatchEngine.ValidateAll(csvTpl, rows);
+                Check(!csvValidation.IsValid && csvValidation.Errors.Count == 1 && csvValidation.Errors[0].RowNumber == 3);
+
+                var outDir = Path.Combine(Path.GetTempPath(), "ls-batch-" + Guid.NewGuid().ToString("N"));
+                try
+                {
+                    var rasters = valid.Documents.Select(Rasterizer.Render).ToList();
+                    var pngs = BatchEngine.ExportPngs(rasters, outDir);
+                    Check(pngs.Count == 3 && pngs.All(p => File.Exists(p) && new FileInfo(p).Length > 0));
+                }
+                finally
+                {
+                    if (Directory.Exists(outDir))
+                        Directory.Delete(outDir, true);
+                }
+
+                // Batch print: sequential success, mid-batch cancel, and stop-on-error without replay.
+                var jobs = valid.Documents.Select(d => (d, Rasterizer.Render(d))).ToList();
+                var wireOk = new FakeWire();
+                var msgOk = BatchEngine.PrintBatchCore(jobs, "AA:BB:CC:DD:EE:FF", "classic", 1, 1, _ => { }, CancellationToken.None, (_, _, _, _) => wireOk);
+                Check(msgOk == "Printed 3 of 3 labels." && wireOk.Calls.Count(c => c == 0x13) == 3 && wireOk.Calls.Count(c => c == 256) == 3);
+
+                using var cts = new CancellationTokenSource();
+                var wireCancel = new FakeWire();
+                int uploads = 0;
+                var cancelResult = BatchEngine.PrintBatchCore(jobs, "AA:BB:CC:DD:EE:FF", "classic", 1, 1, m =>
+                {
+                    if (m.StartsWith("Label 1 ") && m.Contains("Sending label"))
+                        cts.Cancel();
+                    uploads++;
+                }, cts.Token, (_, _, _, _) => wireCancel);
+                Check(cancelResult == "Cancelled after printing 1 of 3 labels." && wireCancel.Calls.Count(c => c == 256) == 1);
+
+                var wireFail = new FailOnSecondWire();
+                BatchPrintException? batchEx = null;
+                try
+                {
+                    BatchEngine.PrintBatchCore(jobs, "AA:BB:CC:DD:EE:FF", "classic", 1, 1, _ => { }, CancellationToken.None, (_, _, _, _) => wireFail);
+                }
+                catch (BatchPrintException ex)
+                {
+                    batchEx = ex;
+                }
+                Check(batchEx != null && batchEx.Completed == 1 && batchEx.Total == 3 && wireFail.Calls.Last() == 0x14);
+            });
+            Test("Two-sided cable tag geometry, mirroring, auto-length, persistence, and batch", () =>
+            {
+                var doc = new LabelDocument
+                {
+                    LengthMm = 63,
+                    HeightMm = 12,
+                    CableFlag = true,
+                    CableDiameterMm = 6,
+                    CableFlagMirror = true,
+                    Objects =
+                    [
+                        new() { Kind = "barcode", Symbology = "qr", X = 1, Y = 1, Width = 10, Height = 10, Text = "ETH-01" },
+                        new() { Kind = "text", X = 12, Y = 2, Width = 9, Height = 8, Text = "A1", Font = "Sans Bold", FontMm = 4, Align = "center" }
+                    ]
+                };
+                Check(Math.Abs(doc.CableWrapMm - Math.PI * 6) < 0.0001);
+                Check(doc.FlagLengthMm > 21.5 && doc.BackFlagStartMm > doc.FlagLengthMm + 18);
+
+                var raster = Rasterizer.Render(doc);
+                int d = (int)doc.Profile.DotsPerMm;
+                int flagDots = (int)Math.Floor(doc.FlagLengthMm * d);
+                int backOffsetDots = raster.Width - flagDots;
+                int centerX = raster.Width / 2;
+                int lineW = Math.Max(1, (int)Math.Round(0.25 * d));
+                int lineX0 = centerX - lineW / 2;
+                bool leftHasInk = false;
+                bool centerHasInk = false;
+                for (int y = 0; y < raster.Height; y++)
+                {
+                    for (int x = flagDots; x < backOffsetDots; x++)
+                    {
+                        byte px = raster.Pixels[y * raster.Width + x];
+                        if (x >= lineX0 && x < lineX0 + lineW)
+                        {
+                            if (px == 0)
+                                centerHasInk = true;
+                        }
+                        else
+                        {
+                            Check(px == 255, $"Cable wrap band outside center line must be blank at ({x},{y})");
+                        }
+                    }
+                    for (int x = 0; x < flagDots; x++)
+                    {
+                        byte left = raster.Pixels[y * raster.Width + x];
+                        byte right = raster.Pixels[y * raster.Width + backOffsetDots + x];
+                        if (left == 0)
+                            leftHasInk = true;
+                        Check(left == right, $"Mirrored back flag differs from front at ({x},{y}): {left} vs {right}");
+                    }
+                }
+                Check(leftHasInk, "Cable flag front renders visible ink");
+                Check(centerHasInk, "Cable center aim line renders dashed ink at wrap midpoint");
+
+                doc.CableFlagCenterLine = false;
+                var noLineRaster = Rasterizer.Render(doc);
+                for (int y = 0; y < noLineRaster.Height; y++)
+                    for (int x = flagDots; x < backOffsetDots; x++)
+                        Check(noLineRaster.Pixels[y * noLineRaster.Width + x] == 255, $"Wrap band must be completely blank when center line is off at ({x},{y})");
+                doc.CableFlagCenterLine = true;
+
+                // AutoLength expands both flag tabs symmetrically while preserving wrap circumference.
+                var autoFlag = new LabelDocument
+                {
+                    LengthMm = 50,
+                    HeightMm = 12,
+                    AutoLength = true,
+                    CableFlag = true,
+                    CableDiameterMm = 6,
+                    CableFlagMirror = true,
+                    Objects = [new() { Kind = "text", X = 1, Y = 1, Width = 10, Height = 10, Text = "SERVER-RACK-04-PORT-12", Font = "Sans Bold", FontMm = 4 }]
+                };
+                autoFlag.ApplyAutoLength();
+                Check(autoFlag.FlagLengthMm > 20 && Math.Abs(autoFlag.LengthMm - (2 * autoFlag.FlagLengthMm + autoFlag.CableWrapMm)) < 0.01);
+
+                // Roundtrip persistence + legacy default check.
+                var tmp = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".labelstudio");
+                try
+                {
+                    doc.CableFlagCenterLine = false;
+                    doc.Save(tmp);
+                    var loaded = LabelDocument.Load(tmp);
+                    Check(loaded.CableFlag && loaded.CableDiameterMm == 6 && loaded.CableFlagMirror && !loaded.CableFlagCenterLine);
+                }
+                finally
+                {
+                    File.Delete(tmp);
+                }
+
+                // Batch expansion on cable-flag template.
+                var cableTpl = TemplateStore.BuiltInTemplates().First(t => t.Id == "cable-flag");
+                var batch = BatchEngine.ValidateAll(cableTpl.Document, BatchEngine.BuildCounterRecords(new(1, 1, 2, 2)));
+                Check(batch.IsValid && batch.Documents.Count == 2 && batch.Documents[1].Objects[1].Text == "ETH-02");
+            });
+            Test("Catalog integrity and Phomemo identification", () =>
+            {
+                string[] validEngines = ["e10", "e16", "g7", "g15", "modern", "t50-old", "phomemo-d", "phomemo-m", "cups"];
+                var ids = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var m in Catalog.Models)
+                {
+                    Check(!string.IsNullOrWhiteSpace(m.Id) && ids.Add(m.Id), "Duplicate or empty model ID: " + m.Id);
+                    Check(validEngines.Contains(m.Engine), "Invalid engine: " + m.Id + " -> " + m.Engine);
+                    Check(m.HeadDots > 0 && m.DotsPerMm > 0 && m.DensityMax >= 1, "Invalid profile metrics: " + m.Id);
+                }
+
+                (string Input, string ExpectedId)[] cases =
+                [
+                    ("Q018A12345", "phomemo_d30"),
+                    ("Q036B999", "phomemo_d30s"),
+                    ("Q049X1", "phomemo_d30pro"),
+                    ("Q082001", "phomemo_q30"),
+                    ("Q037123", "phomemo_p12"),
+                    ("Q113999", "phomemo_p12pro"),
+                    ("M0021234", "phomemo_m110"),
+                    ("Q0025678", "phomemo_m110"),
+                    ("Q0090001", "phomemo_m120"),
+                    ("Q0541111", "phomemo_m220"),
+                    ("Q2189999", "phomemo_m221"),
+                    ("Phomemo M110", "phomemo_m110"),
+                    ("Phomemo D30", "phomemo_d30"),
+                    ("Phomemo P50", "phomemo_p50"),
+                    ("D30S", "phomemo_d30s"),
+                    ("T0081E2309097700", "e10"),
+                ];
+                foreach (var (input, expectedId) in cases)
+                    Check(Catalog.Identify(input)?.Id == expectedId, $"Identify({input}) expected {expectedId}, got {Catalog.Identify(input)?.Id ?? "null"}");
+            });
+            Test("All Phomemo direct profiles preserve every ink dot, MSB order, centering, and 255-line chunking", () =>
+            {
+                foreach (var model in Catalog.Models.Where(m => m.IsPhomemo))
+                {
+                    var w = 600;
+                    var h = model.HeadDots;
+                    var pixels = Enumerable.Repeat((byte)255, w * h).ToArray();
+                    for (var x = 0; x < w; x++)
+                    {
+                        pixels[(x % h) * w + x] = 0;
+                        pixels[(h - 1 - (x % 3)) * w + x] = 0;
+                    }
+
+                    var blocks = PhomemoProtocol.EncodeRasterBlocks(new(w, h, pixels), model);
+                    Check(blocks.Count == 3, $"{model.Id} expected 3 blocks, got {blocks.Count}");
+                    var bpl = (h + 7) / 8;
+                    var reconstructed = Enumerable.Repeat((byte)255, w * h).ToArray();
+                    var lineOffset = 0;
+                    foreach (var block in blocks)
+                    {
+                        Check(block[0] == 0x1d && block[1] == 0x76 && block[2] == 0x30 && block[3] == 0x00, model.Id + " GS v 0 header");
+                        int blockBpl = BinaryPrimitives.ReadUInt16LittleEndian(block.AsSpan(4));
+                        int blockLines = BinaryPrimitives.ReadUInt16LittleEndian(block.AsSpan(6));
+                        Check(blockBpl == bpl && blockLines is > 0 and <= 255, model.Id + " block dimensions");
+                        Check(block.Length == 8 + blockBpl * blockLines, model.Id + " block length");
+                        for (var lx = 0; lx < blockLines; lx++)
+                        {
+                            var x = w - 1 - (lineOffset + lx);
+                            for (var y = 0; y < h; y++)
+                                if ((block[8 + lx * blockBpl + y / 8] & (0x80 >> (y % 8))) != 0)
+                                    reconstructed[y * w + x] = 0;
+                        }
+                        lineOffset += blockLines;
+                    }
+
+                    Check(lineOffset == w, model.Id + " total lines");
+                    Check(pixels.SequenceEqual(reconstructed), model.Id + " MSB raster roundtrip");
+                }
+
+                // Vertical centering & 90 deg CCW rotation: 32-dot tall label on 96-dot head
+                // places (x=0, y=0) at last scanline (w-1)*12+4 and (x=15, y=0) at scanline 0 byte 4, MSB 0x80.
+                var shortPixels = Enumerable.Repeat((byte)255, 16 * 32).ToArray();
+                shortPixels[0] = 0;
+                shortPixels[15] = 0;
+                var packed = PhomemoProtocol.PackLines(new(16, 32, shortPixels), 96);
+                Check(packed[4] == 0x80 && packed.Take(4).All(v => v == 0), "Phomemo right edge maps to first scanline MSB");
+                Check(packed[15 * 12 + 4] == 0x80 && packed.Skip(15 * 12).Take(4).All(v => v == 0), "Phomemo left edge maps to last scanline MSB");
+            });
+            Test("Phomemo M-series and D-series golden headers and footers", () =>
+            {
+                static string Hex(byte[] bytes) => Convert.ToHexString(bytes).ToLowerInvariant();
+                Check(Hex(PhomemoProtocol.BuildHeader(Catalog.Get("phomemo_m110"), 5, true)) == "1b4e0d051b4e04051f110a");
+                Check(Hex(PhomemoProtocol.BuildFooter(Catalog.Get("phomemo_m110"))) == "1ff005001ff00300");
+                Check(Hex(PhomemoProtocol.BuildHeader(Catalog.Get("phomemo_m220"), 8, false)) == "1b4e0d051b4e04081f110b");
+                Check(Hex(PhomemoProtocol.BuildFooter(Catalog.Get("phomemo_m220"))) == "1ff005001ff00300");
+                Check(Hex(PhomemoProtocol.BuildHeader(Catalog.Get("phomemo_d30"), 4, true)) == "1b401f1102041f1137901f110a1f112400");
+                Check(Hex(PhomemoProtocol.BuildFooter(Catalog.Get("phomemo_d30"))) == "1b6417");
+                Check(Hex(PhomemoProtocol.BuildFooter(Catalog.Get("phomemo_p12"))) == "1b6402");
+                Check(Hex(PhomemoProtocol.BuildFooter(Catalog.Get("phomemo_p3200"))) == "1b640c1f113c");
+                Check(Hex(PhomemoProtocol.BuildFooter(Catalog.Get("phomemo_p780bt"))) == "1f113c");
+            });
+            Test("Phomemo status reply parsing", () =>
+            {
+                var ready = PhomemoProtocol.ParseStatus([0x1a, 0x05, 0x98, 0x1a, 0x06, 0x89, 0x1a, 0x03, 0xa8, 0x1a, 0x04, 85]);
+                Check(ready.Errors.Length == 0 && ready.ToString() == "Printer ready (battery 85%).", "Ready status: " + ready);
+
+                var bad = PhomemoProtocol.ParseStatus([0x00, 0xff, 0x1a, 0x05, 0x99, 0x02, 0x1a, 0x06, 0x88, 0x1a, 0x03, 0xa9, 0x1a, 0x04, 0x05]);
+                Check(bad.Errors.Length == 4, "Expected 4 errors, got " + string.Join(", ", bad.Errors));
+                Check(bad.Errors.Contains("Printer cover is open"));
+                Check(bad.Errors.Contains("Label roll is empty"));
+                Check(bad.Errors.Contains("Printhead is too hot"));
+                Check(bad.Errors.Contains("Battery is low"));
+            });
+            Test("Phomemo print session, error rejection, multi-copy, and batch printing", () =>
+            {
+                var model = Catalog.Get("phomemo_d30");
+                var doc = new LabelDocument { ModelId = model.Id, LengthMm = 40, HeightMm = 12 };
+                var raster = Rasterizer.Render(doc);
+
+                using (var okTransport = new FakeRawTransport([0x1a, 0x05, 0x98, 0x1a, 0x06, 0x89, 0x1a, 0x03, 0xa8, 0x1a, 0x04, 90]))
+                using (var okWire = new PhomemoWire(okTransport))
+                {
+                    Protocol.Print(okWire, model, raster, 3, 2, false, 3, _ => { });
+                    Check(okTransport.Writes.Count == 6, "Expected 4 status queries + 2 copy payloads, got " + okTransport.Writes.Count);
+                    Check(okTransport.Writes[0].SequenceEqual(PhomemoProtocol.QueryCover));
+                    Check(okTransport.Writes[1].SequenceEqual(PhomemoProtocol.QueryPaper));
+                    Check(okTransport.Writes[2].SequenceEqual(PhomemoProtocol.QueryOverheat));
+                    Check(okTransport.Writes[3].SequenceEqual(PhomemoProtocol.QueryBattery));
+                    Check(okTransport.Writes[4].StartsWith(PhomemoProtocol.BuildHeader(model, 3, false)));
+                    Check(okTransport.Writes[5].StartsWith(PhomemoProtocol.BuildHeader(model, 3, false)));
+                }
+
+                using (var coverOpen = new FakeRawTransport([0x1a, 0x05, 0x99]))
+                using (var coverWire = new PhomemoWire(coverOpen))
+                {
+                    bool threw = false;
+                    try { Protocol.Print(coverWire, model, raster, 3, 1, false, 3, _ => { }); }
+                    catch (IOException) { threw = true; }
+                    Check(threw && coverOpen.Writes.Count == 4, "Pre-print cover open must stop before writing raster data");
+                }
+
+                using (var midError = new FakeRawTransport([0x1a, 0x05, 0x98], postJobReply: [0x1a, 0x06, 0x88]))
+                using (var midWire = new PhomemoWire(midError))
+                {
+                    bool threw = false;
+                    try { Protocol.Print(midWire, model, raster, 3, 3, false, 3, _ => { }); }
+                    catch (IOException) { threw = true; }
+                    Check(threw && midError.Writes.Count == 5, "Mid-job paper out must abort after first copy without sending copies 2-3");
+                }
+
+                var jobs = Enumerable.Range(0, 3).Select(_ => (doc, raster)).ToList();
+                using (var batchTransport = new FakeRawTransport([0x1a, 0x05, 0x98]))
+                using (var batchWire = new PhomemoWire(batchTransport))
+                {
+                    var result = BatchEngine.PrintBatchCore(jobs, "AA:BB:CC:DD:EE:FF", "classic", 1, 1, _ => { }, CancellationToken.None, (_, _, _, _) => batchWire);
+                    Check(result == "Printed 3 of 3 labels." && batchTransport.Writes.Count(w => w.Length > 10) == 3);
+                }
+            });
             Console.WriteLine($"{passed} checks passed; {Catalog.Models.Count(m => m.Engine != "cups")} direct profiles verified. No hardware jobs sent.");
             return 0;
         }
@@ -569,6 +1092,69 @@ public static class SelfTests
             Calls.Add(256);
             if (Fail)
                 throw new IOException("Lost connection");
+            Printing = false;
+        }
+
+        public void Dispose()
+        {
+        }
+    }
+
+    sealed class FakeRawTransport(byte[] statusReply, byte[]? postJobReply = null) : IRawTransport
+    {
+        public List<byte[]> Writes { get; } = [];
+        byte[]? pendingReply;
+        bool jobSent;
+
+        public void Write(byte[] data)
+        {
+            Writes.Add(data);
+            if (data.Length > 10 && !jobSent)
+            {
+                jobSent = true;
+                pendingReply = postJobReply;
+            }
+            else if (data.SequenceEqual(PhomemoProtocol.QueryCover))
+            {
+                pendingReply = statusReply;
+            }
+        }
+
+        public byte[] Read(int timeoutMs)
+        {
+            var reply = pendingReply;
+            pendingReply = null;
+            return reply ?? [];
+        }
+
+        public void Drain(int timeoutMs = 40) => pendingReply = null;
+        public void Dispose() { }
+    }
+
+    sealed class FailOnSecondWire : IWire
+    {
+        public List<int> Calls { get; } = [];
+        public bool Printing;
+        int uploadCount;
+
+        public byte[] Send(byte code, int param = 0, int count = 0)
+        {
+            Calls.Add(code);
+            if (code == 0x13)
+                Printing = true;
+            if (code == 0x14)
+                Printing = false;
+            return [];
+        }
+
+        public PrinterStatus Status() => new(false, false, Printing, 0, []);
+
+        public void Upload(byte[] stream, int speed, bool modern)
+        {
+            Calls.Add(256);
+            uploadCount++;
+            if (uploadCount == 2)
+                throw new IOException("Dropped on second label");
             Printing = false;
         }
 

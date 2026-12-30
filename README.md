@@ -60,7 +60,7 @@ respecting the custom media dimensions.
 2. Choose **Find printer**, then select your device. Serial names such as
    `T0081E…` are normal. Check the model or choose it manually.
 3. On Linux, leave the connection on **Automatic**, or choose Bluetooth Classic,
-   Bluetooth LE, USB HID, or System printer. Use **Pair** for Classic devices
+   Bluetooth LE, USB, or System printer. Use **Pair** for Classic devices
    when needed. On Windows/macOS, choose **System printer**.
 4. Choose **Check status**. This does not print or feed a label.
 5. Set dimensions to match the stock and review the canvas. E10's printable
@@ -69,17 +69,20 @@ respecting the custom media dimensions.
 6. Choose **Print label**. Direct jobs wait for printer confirmation. System
    jobs report acceptance by the operating system print queue. Failed partial jobs are never replayed.
 
-54 model profiles have direct drivers. Another 47 APK models use system-driver
-routing; there is also a generic system printer profile. See the
+103 model profiles have direct drivers (54 Katasymbol/Supvan and 49 Phomemo).
+Another 51 APK models use system-driver routing (47 Katasymbol/Supvan and 4
+Phomemo); there is also a generic system printer profile. See the
 [compatibility table](docs/COMPATIBILITY.md) and [protocol notes](docs/PROTOCOL.md).
 A listed profile does not certify a physical printer.
 
 Bluetooth Classic defaults to RFCOMM channel 1. You can enter a Bluetooth address,
-`/dev/hidrawN`, or `system:queue-name` manually on Linux. Existing `cups:`
-addresses still work. BLE uses BlueZ directly and requires
-one of the firmware's supported notify/write characteristic pairs. Direct USB is
-restricted to vendor ID `1820` and the modern T50/T80/TL8 family. If USB access is
-denied, an administrator can install `packaging/70-label-studio.rules` into
+`/dev/hidrawN`, `/dev/usb/lpN`, `/dev/ttyACMN`, or `system:queue-name` manually
+on Linux. Existing `cups:` addresses still work. BLE uses BlueZ directly and
+requires one of the firmware's supported notify/write characteristic pairs.
+Direct Supvan USB HID is restricted to vendor ID `1820` and the modern
+T50/T80/TL8 family. Direct Phomemo USB supports `/dev/usb/lpN` and CDC-ACM
+`/dev/ttyACMN` devices (configured in raw mode). If USB access is denied, an
+administrator can install `packaging/70-label-studio.rules` into
 `/etc/udev/rules.d/`, reload udev rules, then reconnect the printer.
 
 System printers must already be installed and support custom label sizes.

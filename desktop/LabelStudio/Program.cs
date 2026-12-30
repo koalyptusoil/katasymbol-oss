@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Media;
 using Avalonia.Themes.Fluent;
 using Avalonia.Styling;
 
@@ -22,7 +23,7 @@ internal static class Program
             try
             {
                 int i = Array.IndexOf(args, "--printer-status");
-                using var wire = Printers.Connect(Catalog.Get(args.Length > i + 2 ? args[i + 2] : "e10"), "classic", args[i + 1], 1);
+                using var wire = Printers.Connect(Catalog.Get(args.Length > i + 2 ? args[i + 2] : "e10"), "auto", args[i + 1], 1);
                 Console.WriteLine(wire.Status());
                 return 0;
             }
@@ -62,7 +63,12 @@ public sealed class App : Application
     public override void Initialize()
     {
         RequestedThemeVariant = ThemeVariant.Light;
-        Styles.Add(new FluentTheme());
+        var theme = new FluentTheme();
+        theme.Palettes[ThemeVariant.Light] = new ColorPaletteResources
+        {
+            Accent = Color.Parse(UiTheme.Accent)
+        };
+        Styles.Add(theme);
     }
 
     public override void OnFrameworkInitializationCompleted()

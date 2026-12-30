@@ -319,4 +319,127 @@ using (var image = new RenderTargetBitmap(new PixelSize((int)automatic.Bounds.Wi
 Console.WriteLine("PASS automatic label length, live focus/overlay/print size, shrinking/growing frame, undo/redo and fixed mode");
 Console.WriteLine("PASS automatic length screenshot: " + autoShot);
 
+// Barcode UI flow: add QR, switch to EAN-13, block print on invalid payload, auto-compute check digit on 12 digits.
+var barcodeWin = new MainWindow();
+barcodeWin.Show();
+Frame(barcodeWin);
+var bc = barcodeWin.GetVisualDescendants().OfType<LabelCanvas>().Single();
+var targetBox = barcodeWin.GetVisualDescendants().OfType<TextBox>().First(t => t.Watermark != null && t.Watermark.Contains("address", StringComparison.OrdinalIgnoreCase) || t.Watermark == "system:printer name");
+targetBox.Text = "system:DemoQueue";
+Frame(barcodeWin);
+Click(barcodeWin, "+ Barcode");
+Check(bc.Document.Objects.Count == 2 && bc.Document.Objects[1].Kind == "barcode" && bc.Document.Objects[1].Symbology == "qr", "Add Barcode adds QR object");
+var symBox = barcodeWin.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "BarcodeSymbology");
+var payloadBox = barcodeWin.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "BarcodePayload");
+var printBtn = barcodeWin.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "Print label"));
+Check(printBtn.IsEnabled, "Valid QR allows printing");
+
+symBox.SelectedItem = BarcodeSymbologies.Get("ean13");
+Frame(barcodeWin);
+payloadBox = barcodeWin.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "BarcodePayload");
+payloadBox.Text = "123";
+Frame(barcodeWin);
+Check(!printBtn.IsEnabled && bc.BarcodeIssues.Count == 1, "Invalid EAN-13 blocks printing and shows canvas issue");
+payloadBox.Text = "590123412345";
+Frame(barcodeWin);
+Check(printBtn.IsEnabled && bc.BarcodeIssues.Count == 0, "12-digit EAN-13 auto-computes check digit and clears warning");
+Console.WriteLine("PASS barcode toolbar, inspector, validation, and print blocking");
+
+// Templates adaptation, TemplatesDialog, & BatchDialog headless preview/validation flow.
+var tplDir = Path.Combine(Path.GetTempPath(), "ls-ui-tpl-" + Guid.NewGuid().ToString("N"));
+try
+{
+    var tplDlg = new TemplatesDialog(bc.Document, tplDir);
+    tplDlg.Show();
+    Frame(tplDlg);
+    var tplList = tplDlg.GetVisualDescendants().OfType<ListBox>().Single(l => l.Name == "TemplateList");
+    Check(tplList.ItemCount == TemplateStore.BuiltInTemplates().Count, "Templates dialog lists all built-in templates");
+    tplDlg.Close();
+}
+finally
+{
+    if (Directory.Exists(tplDir))
+        Directory.Delete(tplDir, true);
+}
+
+var shippingTpl = TemplateStore.BuiltInTemplates().First(t => t.Id == "shipping-address");
+var adaptedShipping = TemplateStore.ApplyToPrinter(shippingTpl.Document, Catalog.Get("e10"));
+Check(adaptedShipping.HeightMm == 12 && adaptedShipping.ModelId == "e10", "Template adapts height silently to active printer");
+
+var batchTpl = TemplateStore.ApplyToPrinter(TemplateStore.BuiltInTemplates().First(t => t.Id == "barcode-tag").Document, Catalog.Get("e10"));
+batchTpl.HeightMm = 12;
+batchTpl.Objects[1].Y = 5.5;
+batchTpl.Objects[1].Height = 6;
+var batchDlg = new BatchDialog(batchTpl, "system:DemoQueue", "cups", 1, 1, _ => { });
+batchDlg.Show();
+Frame(batchDlg);
+Check(batchDlg.CurrentValidation.IsValid && batchDlg.CurrentValidation.Documents.Count == 10, "Batch dialog pre-validates 10 counter records");
+var nextRecBtn = batchDlg.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "NextRecord");
+nextRecBtn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+Frame(batchDlg);
+Check(batchDlg.CurrentRecordIndex == 1, "Batch dialog steps through live record previews");
+var batchPrintBtn = batchDlg.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PrintBatchButton");
+Check(batchPrintBtn.IsEnabled, "Batch print enabled when all records valid");
+
+var eanBatchDoc = new LabelDocument
+{
+    LengthMm = 45,
+    HeightMm = 12,
+    Objects = [new() { Kind = "barcode", Symbology = "ean13", X = 2, Y = 1, Width = 40, Height = 10, Text = "{{code}}" }]
+};
+var badBatchDlg = new BatchDialog(eanBatchDoc, "system:DemoQueue", "cups", 1, 1, _ => { });
+badBatchDlg.Show();
+Frame(badBatchDlg);
+badBatchDlg.LoadCsvContentForTest("code\n590123412345\n123\n");
+Frame(badBatchDlg);
+var badPrintBtn = badBatchDlg.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PrintBatchButton");
+Check(!badBatchDlg.CurrentValidation.IsValid && !badPrintBtn.IsEnabled, "Batch dialog blocks printing when any CSV row is invalid");
+batchDlg.Close();
+badBatchDlg.Close();
+barcodeWin.Close();
+Console.WriteLine("PASS template adaptation and batch dialog headless validation");
+
+// Two-sided cable tag UI workflow: toggle cable flag, resize diameter, unmirror/edit back, and undo.
+var flagWin = new MainWindow();
+flagWin.Show();
+Frame(flagWin);
+var fc = flagWin.GetVisualDescendants().OfType<LabelCanvas>().Single();
+var cableCheck = flagWin.GetVisualDescendants().OfType<CheckBox>().Single(c => c.Name == "CableFlag");
+var diameterBox = flagWin.GetVisualDescendants().OfType<NumericUpDown>().Single(n => n.Name == "CableDiameter");
+var mirrorCheck = flagWin.GetVisualDescendants().OfType<CheckBox>().Single(c => c.Name == "CableFlagMirror");
+var centerLineCheck = flagWin.GetVisualDescendants().OfType<CheckBox>().Single(c => c.Name == "CableFlagCenterLine");
+Check(!diameterBox.IsEffectivelyVisible, "Cable diameter hidden until cable tag mode is enabled");
+cableCheck.IsChecked = true;
+Frame(flagWin);
+Check(fc.Document.CableFlag && fc.Document.CableFlagMirror && fc.Document.CableFlagCenterLine && centerLineCheck.IsChecked == true && diameterBox.IsEffectivelyVisible, "Enabling cable tag shows diameter and center line controls");
+var flagBefore = fc.Document.FlagLengthMm;
+diameterBox.Value = 10;
+Frame(flagWin);
+Check(fc.Document.CableDiameterMm == 10 && fc.Document.LengthMm > 60 && Math.Abs(fc.Document.FlagLengthMm - flagBefore) < 0.25, "Changing cable diameter adjusts wrap length while preserving flag tab width");
+var flagShot = Path.GetFullPath("out/cable-flag-tag.png");
+using (var image = new RenderTargetBitmap(new PixelSize((int)flagWin.Bounds.Width, (int)flagWin.Bounds.Height)))
+{
+    image.Render(flagWin);
+    image.Save(flagShot);
+}
+
+int midX = fc.Raster!.Width / 2;
+bool hasCenterInk = Enumerable.Range(0, fc.Raster.Height).Any(y => fc.Raster.Pixels[y * fc.Raster.Width + midX] == 0);
+Check(hasCenterInk, "Printed raster includes cable center aim line by default");
+centerLineCheck.IsChecked = false;
+Frame(flagWin);
+bool clearedCenterInk = Enumerable.Range(0, fc.Raster!.Height).All(y => fc.Raster.Pixels[y * fc.Raster.Width + midX] == 255);
+Check(!fc.Document.CableFlagCenterLine && clearedCenterInk, "Disabling center line removes aim line from printed raster");
+Click(flagWin, "Undo");
+Check(fc.Document.CableFlagCenterLine, "Undo restores center line setting");
+
+mirrorCheck.IsChecked = false;
+Frame(flagWin);
+Check(!fc.Document.CableFlagMirror && fc.Document.Objects.Count == 2 && fc.Document.Objects[1].X >= fc.Document.BackFlagStartMm - 0.01, "Disabling mirror duplicates objects onto the back side");
+Click(flagWin, "Undo");
+Check(fc.Document.CableFlagMirror && fc.Document.Objects.Count == 1, "Undo restores mirrored cable tag state");
+flagWin.Close();
+Console.WriteLine("PASS two-sided cable tag toggle, diameter wrap sizing, independent back split, and undo");
+Console.WriteLine("PASS cable flag screenshot: " + flagShot);
+
 return 0;

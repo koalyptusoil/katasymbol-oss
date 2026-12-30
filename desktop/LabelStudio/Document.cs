@@ -22,6 +22,7 @@ public sealed class LabelObject
     public string Align { get; set; } = "center";
     public string Image { get; set; } = "";
     public double StrokeMm { get; set; } = 0.25;
+    public string Symbology { get; set; } = "";
 
     public LabelObject Clone() => (LabelObject)MemberwiseClone();
 }
@@ -43,20 +44,51 @@ public sealed class LabelDocument
         get; set;
     }
     public double GapMm { get; set; } = 3;
+    public bool CableFlag
+    {
+        get; set;
+    }
+    public double CableDiameterMm { get; set; } = 6;
+    public bool CableFlagMirror { get; set; } = true;
+    public bool CableFlagCenterLine { get; set; } = true;
     public List<LabelObject> Objects { get; set; } = [new()];
 
     [JsonIgnore]
     public PrinterProfile Profile => Catalog.Get(ModelId);
+
+    [JsonIgnore]
+    public double CableWrapMm => CableFlag ? Math.PI * CableDiameterMm : 0;
+
+    [JsonIgnore]
+    public double FlagLengthMm => CableFlag ? Math.Max(0, (LengthMm - CableWrapMm) / 2) : LengthMm;
+
+    [JsonIgnore]
+    public double BackFlagStartMm => CableFlag ? LengthMm - FlagLengthMm : 0;
+
+    [JsonIgnore]
+    public double EditableLengthMm => CableFlag && CableFlagMirror ? FlagLengthMm : LengthMm;
+
+    [JsonIgnore]
+    public double MaxEditableLengthMm => CableFlag && CableFlagMirror ? Math.Max(5, (300 - CableWrapMm) / 2) : 300;
+
+    public double RoundUpToDots(double mm)
+    {
+        var dotsPerMm = Profile.DotsPerMm;
+        return Math.Ceiling(mm * dotsPerMm) / dotsPerMm;
+    }
+
+    [JsonIgnore]
+    public double MinTotalLengthMm => CableFlag ? RoundUpToDots(10 + CableWrapMm) : 10;
 
     // Returns true when the longest line exceeds the supported 300 mm length.
     public bool ApplyAutoLength()
     {
         if (!AutoLength)
             return false;
-        var oldLength = LengthMm;
+        var oldLength = CableFlag && CableFlagMirror ? FlagLengthMm : LengthMm;
         var widths = new Dictionary<LabelObject, double>();
         var frames = new Dictionary<LabelObject, double>();
-        double required = 10;
+        double required = CableFlag && CableFlagMirror ? 6 : CableFlag ? 12 + CableWrapMm : 10;
         foreach (var o in Objects)
         {
             if (o.Visible && !o.Locked && o.Kind == "text")
@@ -77,7 +109,21 @@ public sealed class LabelDocument
         }
 
         var dotsPerMm = Profile.DotsPerMm;
-        LengthMm = Math.Clamp(Math.Ceiling(required * dotsPerMm) / dotsPerMm, 10, 300);
+        if (CableFlag && CableFlagMirror)
+        {
+            var requiredTotal = 2 * required + CableWrapMm;
+            var minTotal = Math.Ceiling((12 + CableWrapMm) * dotsPerMm) / dotsPerMm;
+            LengthMm = Math.Clamp(Math.Ceiling(requiredTotal * dotsPerMm) / dotsPerMm, minTotal, 300);
+            var newFlag = FlagLengthMm;
+            foreach (var (o, width) in widths)
+                o.Width = Math.Min(width, Math.Min(newFlag - o.X, Math.Max(.25, newFlag - o.X - 2)));
+            foreach (var (o, inset) in frames)
+                o.Width = Math.Max(.25, newFlag - o.X - inset);
+            return requiredTotal > 300;
+        }
+
+        var minLen = CableFlag ? Math.Ceiling((10 + CableWrapMm) * dotsPerMm) / dotsPerMm : 10;
+        LengthMm = Math.Clamp(Math.Ceiling(required * dotsPerMm) / dotsPerMm, minLen, 300);
         foreach (var (o, width) in widths)
             o.Width = Math.Min(width, Math.Min(LengthMm - o.X, Math.Max(.25, LengthMm - o.X - 2)));
         foreach (var (o, inset) in frames)
@@ -91,6 +137,13 @@ public sealed class LabelDocument
             throw new InvalidDataException("Unsupported label format.");
         if (!InRange(LengthMm, 10, 300) || !InRange(HeightMm, 4, Profile.MaxHeightMm))
             throw new InvalidDataException("Label dimensions do not fit this printer's printhead.");
+        if (CableFlag)
+        {
+            if (!InRange(CableDiameterMm, 1, 40))
+                throw new InvalidDataException("Cable diameter must be between 1 and 40 mm.");
+            if (FlagLengthMm < 5 - 0.001)
+                throw new InvalidDataException("Label is too short for this cable diameter and two-sided tags.");
+        }
         if (Density < 1 || Density > Profile.DensityMax || !InRange(GapMm, 0, 6))
             throw new InvalidDataException("Invalid density or label gap.");
         if (Objects is null || Objects.Count > 200)
@@ -102,15 +155,23 @@ public sealed class LabelDocument
     private static bool InRange(double value, double minimum, double maximum) => double.IsFinite(value) && value >= minimum && value <= maximum;
     private void ValidateObject(LabelObject item)
     {
-        if (item is null || item.Kind is not ("text" or "image" or "border"))
+        if (item is null || item.Kind is not ("text" or "image" or "border" or "barcode"))
             throw new InvalidDataException("Invalid label object type.");
-        var fits = InRange(item.X, 0, LengthMm) && InRange(item.Y, 0, HeightMm) && InRange(item.Width, .1, LengthMm) && InRange(item.Height, .1, HeightMm) && item.X + item.Width <= LengthMm + .001 && item.Y + item.Height <= HeightMm + .001;
+        var maxX = EditableLengthMm;
+        var fits = InRange(item.X, 0, maxX) && InRange(item.Y, 0, HeightMm) && InRange(item.Width, .1, maxX) && InRange(item.Height, .1, HeightMm) && item.X + item.Width <= maxX + .001 && item.Y + item.Height <= HeightMm + .001;
         if (!fits)
             throw new InvalidDataException("An object extends outside the label. Move or resize it to fit.");
         if (item.Name is null || item.Name.Length > 128 || item.Name.Contains('\0'))
             throw new InvalidDataException("Invalid layer name.");
         if (item.Text is null || item.Text.Length > 10000 || item.Font is null || item.Font.Length > 512 || item.Font.Contains('\0') || !InRange(item.FontMm, .25, 100))
             throw new InvalidDataException("Invalid object text or font.");
+        if (item.Kind == "barcode")
+        {
+            if (!BarcodeSymbologies.IsKnown(item.Symbology))
+                throw new InvalidDataException("Unsupported barcode symbology.");
+            if (item.Text.Length > 2000)
+                throw new InvalidDataException("Barcode value is too long.");
+        }
         if (item.Align is not ("left" or "center" or "right"))
             throw new InvalidDataException("Invalid text alignment.");
         if (item.Image is null || item.Image.Length > 12000000 || !InRange(item.StrokeMm, .05, 5))

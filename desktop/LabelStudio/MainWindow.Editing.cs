@@ -46,10 +46,7 @@ public sealed partial class MainWindow
         loading = true;
         try
         {
-            length.Value = (decimal)document.LengthMm;
-            length.IsEnabled = !document.AutoLength;
-            lengthNote.IsVisible = document.AutoLength;
-            lengthNote.Text = limited ? "Maximum 300 mm reached; text may wrap. Check the preview." : "Grows as you type; keeps text size. Adds 2 mm after text. Use continuous tape.";
+            SyncLengthAndCableControls(limited);
             refreshSizeFields?.Invoke();
         }
         finally
@@ -72,17 +69,33 @@ public sealed partial class MainWindow
     {
         try
         {
+            barcodeIssues = Rasterizer.ValidateBarcodes(document);
+            canvas.BarcodeIssues = barcodeIssues;
             canvas.UpdateRaster();
+            if (barcodeIssues.Count > 0)
+            {
+                status.Text = barcodeIssues[0].Message;
+                status.Foreground = Brush(UiTheme.Danger);
+                showingBarcodeError = true;
+            }
+            else if (showingBarcodeError)
+            {
+                status.Text = "Ready.";
+                status.Foreground = Brush(UiTheme.Muted);
+                showingBarcodeError = false;
+            }
+
             UpdatePrint();
         }
         catch (Exception ex)
         {
             print.IsEnabled = false;
             status.Text = ex.Message;
+            status.Foreground = Brush(UiTheme.Danger);
         }
     }
 
-    void UpdatePrint() => print.IsEnabled = !busy && canvas.Raster != null && !string.IsNullOrWhiteSpace(target.Text);
+    void UpdatePrint() => print.IsEnabled = !busy && canvas.Raster != null && barcodeIssues.Count == 0 && !string.IsNullOrWhiteSpace(target.Text);
     void AddText()
     {
         canvas.EndTextEdit();
@@ -91,7 +104,7 @@ public sealed partial class MainWindow
         {
             X = 1,
             Y = 1,
-            Width = document.LengthMm - 2,
+            Width = Math.Max(0.25, document.EditableLengthMm - 2),
             Height = document.HeightMm - 2,
             FontMm = Math.Min(4, document.HeightMm / 2),
             Text = "Your text"
@@ -122,7 +135,7 @@ public sealed partial class MainWindow
             Image = image,
             X = 1,
             Y = 1,
-            Width = Math.Min(document.HeightMm - 2, document.LengthMm - 2),
+            Width = Math.Max(0.25, Math.Min(document.HeightMm - 2, document.EditableLengthMm - 2)),
             Height = document.HeightMm - 2
         });
         canvas.Selected = document.Objects.Count - 1;
@@ -139,10 +152,30 @@ public sealed partial class MainWindow
             Kind = "border",
             X = .5,
             Y = .5,
-            Width = document.LengthMm - 1,
+            Width = Math.Max(0.25, document.EditableLengthMm - 1),
             Height = document.HeightMm - 1
         });
         canvas.Selected = 0;
+        Changed();
+        RefreshInspector();
+    }
+
+    void AddBarcode()
+    {
+        canvas.EndTextEdit();
+        PushUndo();
+        var size = Math.Max(0.25, Math.Min(document.HeightMm - 1, document.EditableLengthMm - 2));
+        document.Objects.Add(new()
+        {
+            Kind = "barcode",
+            Symbology = "qr",
+            Text = BarcodeSymbologies.Get("qr").DefaultPayload,
+            X = Math.Max(0, (document.EditableLengthMm - size) / 2),
+            Y = Math.Max(0, (document.HeightMm - size) / 2),
+            Width = size,
+            Height = size
+        });
+        canvas.Selected = document.Objects.Count - 1;
         Changed();
         RefreshInspector();
     }
@@ -155,7 +188,7 @@ public sealed partial class MainWindow
         PushUndo();
         var o = document.Objects[canvas.Selected].Clone();
         o.Locked = false;
-        o.X = Math.Min(o.X + 1, document.LengthMm - o.Width);
+        o.X = Math.Min(o.X + 1, document.EditableLengthMm - o.Width);
         o.Y = Math.Min(o.Y + 1, document.HeightMm - o.Height);
         document.Objects.Add(o);
         canvas.Selected = document.Objects.Count - 1;

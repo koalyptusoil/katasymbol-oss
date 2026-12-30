@@ -64,6 +64,8 @@ public static class Protocol
     {
         if (model.Engine == "cups")
             throw new InvalidOperationException("This model requires an installed system driver.");
+        if (model.IsPhomemo)
+            throw new InvalidOperationException("Use PhomemoProtocol for Phomemo models.");
         if (image.Height <= 0 || image.Height > model.HeadDots || image.Width < 16 || image.Width > 7200 || image.Pixels.Length != image.Width * image.Height || image.Pixels.Any(value => value is not (0 or 255)))
             throw new InvalidDataException("Raster does not fit this printer.");
         if (density < 1 || density > model.DensityMax || copies < 1 || copies > 20 || !double.IsFinite(gap) || gap < 0 || gap > 6)
@@ -170,6 +172,14 @@ public static class Protocol
 
     public static void Print(IWire wire, PrinterProfile model, Raster raster, int density, int copies, bool dieCut, double gap, Action<string> progress)
     {
+        if (model.IsPhomemo)
+        {
+            if (wire is not PhomemoWire phomemo)
+                throw new InvalidOperationException("Phomemo printers require a Phomemo connection.");
+            PhomemoProtocol.Print(phomemo.Transport, model, raster, density, copies, dieCut, gap, progress);
+            return;
+        }
+
         var (buffers, backfeed) = RasterBuffers(raster, model, density, copies, dieCut, gap);
         var modern = model.Engine == "modern";
         var streams = CompressBlocks(buffers, modern);

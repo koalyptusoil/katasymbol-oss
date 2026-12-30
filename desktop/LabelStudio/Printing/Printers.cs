@@ -34,6 +34,17 @@ public static class Printers
             throw new InvalidOperationException("This model needs a system printer queue. Choose System printer and its queue.");
         if (transport == "auto")
             transport = target.StartsWith("/dev/", StringComparison.Ordinal) ? "usb" : model.Transport;
+        if (model.IsPhomemo)
+        {
+            return transport switch
+            {
+                "classic" => new PhomemoWire(new PhomemoClassicTransport(target, channel)),
+                "ble" => new PhomemoWire(new PhomemoBleTransport(target)),
+                "usb" => new PhomemoWire(new PhomemoUsbTransport(target)),
+                _ => throw new InvalidOperationException("Choose a printer connection.")
+            };
+        }
+
         return transport switch
         {
             "classic" => new ClassicWire(target, channel),

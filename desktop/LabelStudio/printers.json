@@ -1,5 +1,5 @@
 {
-  "source": "Supplied Katasymbol APK, EDevice/TDevice/*Device and PrintManager",
+  "source": "Supplied Katasymbol APK (EDevice/TDevice/*Device, PrintManager) and PrintMaster.apk (DefaultPrinter.json, *Printer)",
   "models": [
     {
       "id": "a10a16",
@@ -1480,6 +1480,1003 @@
       "prefixes": [
         "G0001A",
         "G0001B"
+      ]
+    },
+    {
+      "id": "phomemo_d30",
+      "name": "Phomemo D30",
+      "process": null,
+      "engine": "phomemo-d",
+      "dots_per_mm": 8.0,
+      "head_dots": 96,
+      "density_max": 8,
+      "transport": "classic",
+      "prefixes": [
+        "MIHP",
+        "Q018",
+        "Q040",
+        "Q046",
+        "Q050",
+        "Q069",
+        "Q092",
+        "Q093",
+        "Q107",
+        "Q109",
+        "Q110",
+        "Q138",
+        "Q159",
+        "Q162",
+        "Q172",
+        "Q189",
+        "Q223",
+        "Q455",
+        "Q457",
+        "Q805",
+        "D30"
+      ],
+      "feed_lines": 23
+    },
+    {
+      "id": "phomemo_d30s",
+      "name": "Phomemo D30S",
+      "process": null,
+      "engine": "phomemo-d",
+      "dots_per_mm": 8.0,
+      "head_dots": 96,
+      "density_max": 8,
+      "transport": "classic",
+      "prefixes": [
+        "Q036",
+        "Q048",
+        "Q097",
+        "Q111",
+        "Q125",
+        "Q149",
+        "Q150",
+        "Q183",
+        "Q543",
+        "Q601",
+        "Q694",
+        "Q948",
+        "Q586",
+        "Q590",
+        "D30S"
+      ],
+      "feed_lines": 23
+    },
+    {
+      "id": "phomemo_d30pro",
+      "name": "Phomemo D30 Pro",
+      "process": null,
+      "engine": "phomemo-d",
+      "dots_per_mm": 8.0,
+      "head_dots": 96,
+      "density_max": 8,
+      "transport": "classic",
+      "prefixes": [
+        "Q049",
+        "Q099",
+        "Q135",
+        "Q168",
+        "D30Pro"
+      ],
+      "feed_lines": 23
+    },
+    {
+      "id": "phomemo_d30n",
+      "name": "Phomemo D30N",
+      "process": null,
+      "engine": "phomemo-d",
+      "dots_per_mm": 8.0,
+      "head_dots": 96,
+      "density_max": 8,
+      "transport": "classic",
+      "prefixes": [
+        "Q628",
+        "Q760",
+        "Q952",
+        "Q953",
+        "Q969",
+        "D30N"
+      ],
+      "feed_lines": 23
+    },
+    {
+      "id": "phomemo_d30u",
+      "name": "Phomemo D30U",
+      "process": null,
+      "engine": "phomemo-d",
+      "dots_per_mm": 8.0,
+      "head_dots": 96,
+      "density_max": 8,
+      "transport": "classic",
+      "prefixes": [
+        "Q871",
+        "D30U"
+      ],
+      "feed_lines": 23
+    },
+    {
+      "id": "phomemo_v30d",
+      "name": "Phomemo V30D",
+      "process": null,
+      "engine": "phomemo-d",
+      "dots_per_mm": 8.0,
+      "head_dots": 96,
+      "density_max": 8,
+      "transport": "classic",
+      "prefixes": [
+        "Q937",
+        "V30D"
+      ],
+      "feed_lines": 23
+    },
+    {
+      "id": "phomemo_d35",
+      "name": "Phomemo D35",
+      "process": null,
+      "engine": "phomemo-d",
+      "dots_per_mm": 8.0,
+      "head_dots": 96,
+      "density_max": 8,
+      "transport": "classic",
+      "prefixes": [
+        "Q126",
+        "Q139",
+        "Q587",
+        "D35"
+      ],
+      "feed_lines": 23
+    },
+    {
+      "id": "phomemo_d10",
+      "name": "Phomemo D10",
+      "process": null,
+      "engine": "phomemo-d",
+      "dots_per_mm": 8.0,
+      "head_dots": 96,
+      "density_max": 8,
+      "transport": "classic",
+      "prefixes": [
+        "Q222",
+        "D10"
+      ],
+      "feed_lines": 23
+    },
+    {
+      "id": "phomemo_d20",
+      "name": "Phomemo D20",
+      "process": null,
+      "engine": "phomemo-d",
+      "dots_per_mm": 8.0,
+      "head_dots": 96,
+      "density_max": 8,
+      "transport": "classic",
+      "prefixes": [
+        "Q152",
+        "D20"
+      ],
+      "feed_lines": 23
+    },
+    {
+      "id": "phomemo_q30",
+      "name": "Phomemo Q30",
+      "process": null,
+      "engine": "phomemo-d",
+      "dots_per_mm": 8.0,
+      "head_dots": 96,
+      "density_max": 8,
+      "transport": "classic",
+      "prefixes": [
+        "Q082",
+        "Q130",
+        "Q190",
+        "Q224",
+        "Q591",
+        "Q30"
+      ],
+      "feed_lines": 23
+    },
+    {
+      "id": "phomemo_q30s",
+      "name": "Phomemo Q30S",
+      "process": null,
+      "engine": "phomemo-d",
+      "dots_per_mm": 8.0,
+      "head_dots": 96,
+      "density_max": 8,
+      "transport": "classic",
+      "prefixes": [
+        "Q163",
+        "Q169",
+        "Q225",
+        "Q30S"
+      ],
+      "feed_lines": 23
+    },
+    {
+      "id": "phomemo_q31",
+      "name": "Phomemo Q31",
+      "process": null,
+      "engine": "phomemo-d",
+      "dots_per_mm": 8.0,
+      "head_dots": 96,
+      "density_max": 8,
+      "transport": "classic",
+      "prefixes": [
+        "Q179",
+        "Q205",
+        "Q226",
+        "Q31"
+      ],
+      "feed_lines": 23
+    },
+    {
+      "id": "phomemo_q32",
+      "name": "Phomemo Q32",
+      "process": null,
+      "engine": "phomemo-d",
+      "dots_per_mm": 8.0,
+      "head_dots": 96,
+      "density_max": 8,
+      "transport": "classic",
+      "prefixes": [
+        "Q191",
+        "Q227",
+        "Q32"
+      ],
+      "feed_lines": 23
+    },
+    {
+      "id": "phomemo_d31",
+      "name": "Phomemo D31",
+      "process": null,
+      "engine": "phomemo-d",
+      "dots_per_mm": 8.0,
+      "head_dots": 96,
+      "density_max": 8,
+      "transport": "classic",
+      "prefixes": [
+        "Q269",
+        "D31"
+      ],
+      "feed_lines": 23
+    },
+    {
+      "id": "phomemo_d32",
+      "name": "Phomemo D32",
+      "process": null,
+      "engine": "phomemo-d",
+      "dots_per_mm": 8.0,
+      "head_dots": 96,
+      "density_max": 8,
+      "transport": "classic",
+      "prefixes": [
+        "Q268",
+        "Q582",
+        "Q588",
+        "D32"
+      ],
+      "feed_lines": 23
+    },
+    {
+      "id": "phomemo_p12",
+      "name": "Phomemo P12",
+      "process": null,
+      "engine": "phomemo-d",
+      "dots_per_mm": 8.0,
+      "head_dots": 96,
+      "density_max": 8,
+      "transport": "classic",
+      "prefixes": [
+        "Q037",
+        "Q090",
+        "Q091",
+        "Q094",
+        "Q112",
+        "Q129",
+        "Q245",
+        "Q930",
+        "P12"
+      ],
+      "feed_lines": 2
+    },
+    {
+      "id": "phomemo_p12pro",
+      "name": "Phomemo P12 Pro",
+      "process": null,
+      "engine": "phomemo-d",
+      "dots_per_mm": 8.0,
+      "head_dots": 96,
+      "density_max": 8,
+      "transport": "classic",
+      "prefixes": [
+        "Q113",
+        "Q534",
+        "Q905",
+        "Q906",
+        "P12Pro",
+        "P12 Pro"
+      ],
+      "feed_lines": 2
+    },
+    {
+      "id": "phomemo_p1000",
+      "name": "Phomemo P1000",
+      "process": null,
+      "engine": "phomemo-d",
+      "dots_per_mm": 8.0,
+      "head_dots": 96,
+      "density_max": 8,
+      "transport": "classic",
+      "prefixes": [
+        "Q004",
+        "Q030",
+        "Q031",
+        "Q035",
+        "Q078",
+        "Q079",
+        "P1000"
+      ],
+      "feed_lines": 2
+    },
+    {
+      "id": "phomemo_f12",
+      "name": "Phomemo F12",
+      "process": null,
+      "engine": "phomemo-d",
+      "dots_per_mm": 8.0,
+      "head_dots": 96,
+      "density_max": 8,
+      "transport": "classic",
+      "prefixes": [
+        "Q408",
+        "Q643",
+        "Q644",
+        "Q929",
+        "F12"
+      ],
+      "feed_lines": 2
+    },
+    {
+      "id": "phomemo_lt12",
+      "name": "Phomemo LT12",
+      "process": null,
+      "engine": "phomemo-d",
+      "dots_per_mm": 8.0,
+      "head_dots": 96,
+      "density_max": 8,
+      "transport": "classic",
+      "prefixes": [
+        "Q309",
+        "Q396",
+        "Q445",
+        "Q915",
+        "Q916",
+        "Q938",
+        "Q944",
+        "LT12"
+      ],
+      "feed_lines": 2
+    },
+    {
+      "id": "phomemo_p15",
+      "name": "Phomemo P15",
+      "process": null,
+      "engine": "phomemo-d",
+      "dots_per_mm": 8.0,
+      "head_dots": 96,
+      "density_max": 8,
+      "transport": "classic",
+      "prefixes": [
+        "P15"
+      ],
+      "feed_lines": 17
+    },
+    {
+      "id": "phomemo_a30",
+      "name": "Phomemo A30",
+      "process": null,
+      "engine": "phomemo-d",
+      "dots_per_mm": 8.0,
+      "head_dots": 96,
+      "density_max": 8,
+      "transport": "classic",
+      "prefixes": [
+        "Q294",
+        "Q295",
+        "Q574",
+        "Q695",
+        "Q732",
+        "Q772",
+        "Q846",
+        "Q954",
+        "Q955",
+        "Q956",
+        "A30"
+      ],
+      "feed_lines": 12
+    },
+    {
+      "id": "phomemo_dm170",
+      "name": "Phomemo DM170",
+      "process": null,
+      "engine": "phomemo-d",
+      "dots_per_mm": 8.0,
+      "head_dots": 96,
+      "density_max": 8,
+      "transport": "classic",
+      "prefixes": [
+        "Q744",
+        "DM170"
+      ],
+      "feed_lines": 12
+    },
+    {
+      "id": "phomemo_p3100d",
+      "name": "Phomemo P3100D",
+      "process": null,
+      "engine": "phomemo-d",
+      "dots_per_mm": 8.0,
+      "head_dots": 96,
+      "density_max": 8,
+      "transport": "classic",
+      "prefixes": [
+        "Q032",
+        "Q051",
+        "P3100D"
+      ],
+      "feed_lines": 2
+    },
+    {
+      "id": "phomemo_p3100dj",
+      "name": "Phomemo P3100DJ",
+      "process": null,
+      "engine": "phomemo-d",
+      "dots_per_mm": 8.0,
+      "head_dots": 96,
+      "density_max": 8,
+      "transport": "classic",
+      "prefixes": [
+        "Q133",
+        "P3100DJ"
+      ],
+      "feed_lines": 1
+    },
+    {
+      "id": "phomemo_p3200",
+      "name": "Phomemo P3200",
+      "process": null,
+      "engine": "phomemo-d",
+      "dots_per_mm": 8.0,
+      "head_dots": 96,
+      "density_max": 8,
+      "transport": "classic",
+      "prefixes": [
+        "Q173",
+        "Q174",
+        "P3200"
+      ],
+      "feed_lines": 12,
+      "cut_command": true
+    },
+    {
+      "id": "phomemo_d1600",
+      "name": "Phomemo D1600",
+      "process": null,
+      "engine": "phomemo-d",
+      "dots_per_mm": 8.0,
+      "head_dots": 96,
+      "density_max": 8,
+      "transport": "classic",
+      "prefixes": [
+        "Q175",
+        "Q176",
+        "D1600"
+      ],
+      "feed_lines": 2
+    },
+    {
+      "id": "phomemo_lm1600",
+      "name": "Phomemo LM1600",
+      "process": null,
+      "engine": "phomemo-d",
+      "dots_per_mm": 8.0,
+      "head_dots": 96,
+      "density_max": 8,
+      "transport": "classic",
+      "prefixes": [
+        "Q310",
+        "Q404",
+        "Q444",
+        "Q925",
+        "Q943",
+        "LM1600"
+      ],
+      "feed_lines": 2
+    },
+    {
+      "id": "phomemo_m950",
+      "name": "Phomemo M950",
+      "process": null,
+      "engine": "phomemo-d",
+      "dots_per_mm": 8.0,
+      "head_dots": 96,
+      "density_max": 8,
+      "transport": "classic",
+      "prefixes": [
+        "Q311",
+        "Q405",
+        "Q879",
+        "Q926",
+        "M950"
+      ],
+      "feed_lines": 7
+    },
+    {
+      "id": "phomemo_m960",
+      "name": "Phomemo M960",
+      "process": null,
+      "engine": "phomemo-d",
+      "dots_per_mm": 8.0,
+      "head_dots": 96,
+      "density_max": 8,
+      "transport": "classic",
+      "prefixes": [
+        "Q186",
+        "Q187",
+        "M960"
+      ],
+      "feed_lines": 13
+    },
+    {
+      "id": "phomemo_d480bt",
+      "name": "Phomemo D480BT",
+      "process": null,
+      "engine": "phomemo-d",
+      "dots_per_mm": 8.0,
+      "head_dots": 144,
+      "density_max": 8,
+      "transport": "classic",
+      "prefixes": [
+        "Q215",
+        "Q486",
+        "Q360",
+        "Q407",
+        "D480BT"
+      ],
+      "feed_lines": 31
+    },
+    {
+      "id": "phomemo_d50",
+      "name": "Phomemo D50",
+      "process": null,
+      "engine": "phomemo-d",
+      "dots_per_mm": 8.0,
+      "head_dots": 160,
+      "density_max": 8,
+      "transport": "classic",
+      "prefixes": [
+        "Q083",
+        "Q136",
+        "Q518",
+        "D50"
+      ],
+      "feed_lines": 17
+    },
+    {
+      "id": "phomemo_p50",
+      "name": "Phomemo P50",
+      "process": null,
+      "engine": "phomemo-d",
+      "dots_per_mm": 8.0,
+      "head_dots": 160,
+      "density_max": 8,
+      "transport": "classic",
+      "prefixes": [
+        "Q264",
+        "Phomemo P50"
+      ],
+      "feed_lines": 17
+    },
+    {
+      "id": "phomemo_d680bt",
+      "name": "Phomemo D680BT",
+      "process": null,
+      "engine": "phomemo-d",
+      "dots_per_mm": 8.0,
+      "head_dots": 192,
+      "density_max": 8,
+      "transport": "classic",
+      "prefixes": [
+        "Q216",
+        "D680BT"
+      ],
+      "feed_lines": 33
+    },
+    {
+      "id": "phomemo_p780bt",
+      "name": "Phomemo P780BT",
+      "process": null,
+      "engine": "phomemo-d",
+      "dots_per_mm": 8.0,
+      "head_dots": 192,
+      "density_max": 8,
+      "transport": "classic",
+      "prefixes": [
+        "Q217",
+        "Q419",
+        "Q373",
+        "Q393",
+        "P780BT",
+        "P24",
+        "P580"
+      ],
+      "feed_lines": 0,
+      "cut_command": true
+    },
+    {
+      "id": "phomemo_e50",
+      "name": "Phomemo E50 / E50 Pro",
+      "process": null,
+      "engine": "phomemo-d",
+      "dots_per_mm": 8.0,
+      "head_dots": 192,
+      "density_max": 8,
+      "transport": "classic",
+      "prefixes": [
+        "Q575",
+        "Q458",
+        "Q736",
+        "Q928",
+        "E50"
+      ],
+      "feed_lines": 2
+    },
+    {
+      "id": "phomemo_e9000",
+      "name": "Phomemo E9000",
+      "process": null,
+      "engine": "phomemo-d",
+      "dots_per_mm": 8.0,
+      "head_dots": 192,
+      "density_max": 8,
+      "transport": "classic",
+      "prefixes": [
+        "Q402",
+        "Q477",
+        "Q686",
+        "Q710",
+        "Q720",
+        "Q784",
+        "Q785",
+        "Q901",
+        "Q902",
+        "Q903",
+        "E9000"
+      ],
+      "feed_lines": 3
+    },
+    {
+      "id": "phomemo_e600s",
+      "name": "Phomemo E600S",
+      "process": null,
+      "engine": "phomemo-m",
+      "dots_per_mm": 8.0,
+      "head_dots": 192,
+      "density_max": 15,
+      "transport": "classic",
+      "prefixes": [
+        "Q019",
+        "Q023",
+        "Q447",
+        "Q497",
+        "E600S"
+      ]
+    },
+    {
+      "id": "phomemo_e8000",
+      "name": "Phomemo E8000",
+      "process": null,
+      "engine": "phomemo-m",
+      "dots_per_mm": 8.0,
+      "head_dots": 192,
+      "density_max": 15,
+      "transport": "classic",
+      "prefixes": [
+        "Q296",
+        "Q314",
+        "Q625",
+        "E8000"
+      ]
+    },
+    {
+      "id": "phomemo_m110",
+      "name": "Phomemo M110",
+      "process": null,
+      "engine": "phomemo-m",
+      "dots_per_mm": 8.0,
+      "head_dots": 384,
+      "density_max": 15,
+      "transport": "classic",
+      "prefixes": [
+        "M002",
+        "Q002",
+        "Q011",
+        "Q026",
+        "Q034",
+        "Q119",
+        "Q192",
+        "Q468",
+        "Q199",
+        "Q450",
+        "Q467",
+        "Q522",
+        "Q759",
+        "Q811",
+        "M110"
+      ]
+    },
+    {
+      "id": "phomemo_m108",
+      "name": "Phomemo M108 / M105 / M109",
+      "process": null,
+      "engine": "phomemo-m",
+      "dots_per_mm": 8.0,
+      "head_dots": 384,
+      "density_max": 15,
+      "transport": "classic",
+      "prefixes": [
+        "Q042",
+        "Q043",
+        "Q045",
+        "Q061",
+        "Q062",
+        "Q120",
+        "Q194",
+        "Q317",
+        "Q431",
+        "Q437",
+        "Q524",
+        "Q593",
+        "Q668",
+        "Q692",
+        "Q824",
+        "Q828",
+        "Q917",
+        "Q918",
+        "Q919",
+        "Q922",
+        "M108",
+        "M105",
+        "M109"
+      ]
+    },
+    {
+      "id": "phomemo_m120",
+      "name": "Phomemo M120 / M102 / M126",
+      "process": null,
+      "engine": "phomemo-m",
+      "dots_per_mm": 8.0,
+      "head_dots": 384,
+      "density_max": 15,
+      "transport": "classic",
+      "prefixes": [
+        "Q009",
+        "Q038",
+        "Q158",
+        "Q193",
+        "Q244",
+        "Q274",
+        "Q306",
+        "Q451",
+        "Q481",
+        "Q485",
+        "Q592",
+        "M120",
+        "M102",
+        "M126"
+      ]
+    },
+    {
+      "id": "phomemo_m150",
+      "name": "Phomemo M150",
+      "process": null,
+      "engine": "phomemo-m",
+      "dots_per_mm": 8.0,
+      "head_dots": 384,
+      "density_max": 15,
+      "transport": "classic",
+      "prefixes": [
+        "Q377",
+        "Q424",
+        "Q448",
+        "Q708",
+        "M150"
+      ]
+    },
+    {
+      "id": "phomemo_m100",
+      "name": "Phomemo M100",
+      "process": null,
+      "engine": "phomemo-m",
+      "dots_per_mm": 8.0,
+      "head_dots": 384,
+      "density_max": 15,
+      "transport": "classic",
+      "prefixes": [
+        "Q378",
+        "Q449",
+        "Q764",
+        "M100"
+      ]
+    },
+    {
+      "id": "phomemo_m200",
+      "name": "Phomemo M200",
+      "process": null,
+      "engine": "phomemo-m",
+      "dots_per_mm": 8.0,
+      "head_dots": 576,
+      "density_max": 15,
+      "transport": "classic",
+      "prefixes": [
+        "Q006",
+        "Q017",
+        "Q053",
+        "Q057",
+        "Q086",
+        "Q104",
+        "Q121",
+        "Q156",
+        "Q157",
+        "Q197",
+        "Q305",
+        "Q452",
+        "M200",
+        "M208",
+        "M209",
+        "M219"
+      ]
+    },
+    {
+      "id": "phomemo_m220",
+      "name": "Phomemo M220",
+      "process": null,
+      "engine": "phomemo-m",
+      "dots_per_mm": 8.0,
+      "head_dots": 576,
+      "density_max": 15,
+      "transport": "classic",
+      "prefixes": [
+        "Q054",
+        "Q058",
+        "Q155",
+        "Q198",
+        "Q453",
+        "Q584",
+        "M220"
+      ]
+    },
+    {
+      "id": "phomemo_m221",
+      "name": "Phomemo M221",
+      "process": null,
+      "engine": "phomemo-m",
+      "dots_per_mm": 8.0,
+      "head_dots": 576,
+      "density_max": 15,
+      "transport": "classic",
+      "prefixes": [
+        "Q218",
+        "Q420",
+        "Q421",
+        "Q454",
+        "Q523",
+        "Q525",
+        "Q526",
+        "Q554",
+        "Q555",
+        "Q632",
+        "Q633",
+        "Q765",
+        "Q766",
+        "Q825",
+        "Q827",
+        "Q893",
+        "M221"
+      ]
+    },
+    {
+      "id": "phomemo_m330",
+      "name": "Phomemo M330",
+      "process": null,
+      "engine": "phomemo-m",
+      "dots_per_mm": 8.0,
+      "head_dots": 576,
+      "density_max": 15,
+      "transport": "classic",
+      "prefixes": [
+        "Q464",
+        "Q465",
+        "M330",
+        "M332"
+      ]
+    },
+    {
+      "id": "phomemo_m420",
+      "name": "Phomemo M420 / M421",
+      "process": null,
+      "engine": "phomemo-m",
+      "dots_per_mm": 8.0,
+      "head_dots": 832,
+      "density_max": 15,
+      "transport": "classic",
+      "prefixes": [
+        "Q379",
+        "Q380",
+        "M420",
+        "M421"
+      ]
+    },
+    {
+      "id": "phomemo_b246d",
+      "name": "Phomemo B246D",
+      "process": null,
+      "engine": "cups",
+      "dots_per_mm": 8.0,
+      "head_dots": 832,
+      "density_max": 15,
+      "transport": "classic",
+      "prefixes": [
+        "Q027",
+        "Q081",
+        "Q100",
+        "Q101",
+        "Q102",
+        "Q103",
+        "B246D"
+      ]
+    },
+    {
+      "id": "phomemo_m128",
+      "name": "Phomemo M128",
+      "process": null,
+      "engine": "cups",
+      "dots_per_mm": 8.0,
+      "head_dots": 384,
+      "density_max": 15,
+      "transport": "classic",
+      "prefixes": [
+        "Q862",
+        "M128"
+      ]
+    },
+    {
+      "id": "phomemo_m20pro",
+      "name": "Phomemo M20 Pro",
+      "process": null,
+      "engine": "cups",
+      "dots_per_mm": 8.0,
+      "head_dots": 384,
+      "density_max": 15,
+      "transport": "classic",
+      "prefixes": [
+        "Q864",
+        "M20 Pro"
+      ]
+    },
+    {
+      "id": "phomemo_pm201",
+      "name": "Phomemo PM-201",
+      "process": null,
+      "engine": "cups",
+      "dots_per_mm": 8.0,
+      "head_dots": 576,
+      "density_max": 15,
+      "transport": "classic",
+      "prefixes": [
+        "PM-201"
       ]
     },
     {

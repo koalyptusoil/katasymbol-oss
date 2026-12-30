@@ -1,6 +1,6 @@
 namespace LabelStudio;
 
-public record PrinterStatus(bool Full, bool Busy, bool Printing, int Count, string[] Errors)
+public record PrinterStatus(bool Full, bool Busy, bool Printing, int Count, string[] Errors, string? Detail = null)
 {
     public static PrinterStatus Parse(byte[] frame)
     {
@@ -17,5 +17,5 @@ public record PrinterStatus(bool Full, bool Busy, bool Printing, int Count, stri
             throw new IOException(string.Join("; ", Errors));
     }
 
-    public override string ToString() => Errors.Length > 0 ? string.Join("; ", Errors) : Busy || Printing ? "Printer is busy." : "Printer ready.";
+    public override string ToString() => Errors.Length > 0 ? string.Join("; ", Errors) : Busy || Printing ? "Printer is busy." : string.IsNullOrWhiteSpace(Detail) ? "Printer ready." : $"Printer ready ({Detail}).";
 }

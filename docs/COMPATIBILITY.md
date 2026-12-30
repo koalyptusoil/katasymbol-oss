@@ -1,12 +1,10 @@
 # Printer compatibility
 
-The supplied APK catalog contains 101 model entries. 54 have direct driver profiles; 47 require an installed system driver. A generic system-printer entry is also available.
+The combined catalog contains 154 model entries (54 direct + 47 system Katasymbol/Supvan from the supplied Katasymbol APK; 49 direct + 4 system Phomemo from `PrintMaster.apk`), plus a generic system-printer entry.
 
-**The local E10 passed a Bluetooth status check, and the user confirmed a working print. Other direct profiles have not been tested on physical hardware.** A successful raster test does not establish compatibility with every firmware or roll.
+**The local E10 passed a Bluetooth status check, and the user confirmed a working print. Other direct profiles (including Phomemo) have not been tested on physical hardware.** A successful raster test does not establish compatibility with every firmware or roll.
 
-Automatic chooses the listed Bluetooth connection unless the target is a USB path or system queue. Modern-family profiles also permit direct USB HID with Supvan vendor ID `1820`. Any model can use a compatible installed system driver. Direct connections in
-this table currently require Linux. Windows and macOS use installed system
-printers; selecting a catalog model does not add a driver.
+Automatic chooses the listed Bluetooth connection unless the target is a USB path or system queue. Modern-family Supvan profiles also permit direct USB HID with vendor ID `1820`. Direct Phomemo profiles support Bluetooth Classic SPP, Bluetooth LE, and USB (`/dev/usb/lpN` or `/dev/ttyACMN`). Any model can use a compatible installed system driver. Direct connections in this table currently require Linux. Windows and macOS use installed system printers; selecting a catalog model does not add a driver.
 
 | Model | Default direct connection | Driver path |
 |---|---|---|
@@ -111,6 +109,59 @@ printers; selecting a catalog model does not add a driver.
 | TP96 | — | Installed system driver required |
 | XG217 | — | Installed system driver required |
 | 小七 | Bluetooth Classic | g7 |
+| Phomemo A30 | Bluetooth Classic | phomemo-d; BLE / USB optional |
+| Phomemo B246D | — | Installed system driver required |
+| Phomemo D10 | Bluetooth Classic | phomemo-d; BLE / USB optional |
+| Phomemo D1600 | Bluetooth Classic | phomemo-d; BLE / USB optional |
+| Phomemo D20 | Bluetooth Classic | phomemo-d; BLE / USB optional |
+| Phomemo D30 | Bluetooth Classic | phomemo-d; BLE / USB optional |
+| Phomemo D30 Pro | Bluetooth Classic | phomemo-d; BLE / USB optional |
+| Phomemo D30N | Bluetooth Classic | phomemo-d; BLE / USB optional |
+| Phomemo D30S | Bluetooth Classic | phomemo-d; BLE / USB optional |
+| Phomemo D30U | Bluetooth Classic | phomemo-d; BLE / USB optional |
+| Phomemo D31 | Bluetooth Classic | phomemo-d; BLE / USB optional |
+| Phomemo D32 | Bluetooth Classic | phomemo-d; BLE / USB optional |
+| Phomemo D35 | Bluetooth Classic | phomemo-d; BLE / USB optional |
+| Phomemo D480BT | Bluetooth Classic | phomemo-d; BLE / USB optional |
+| Phomemo D50 | Bluetooth Classic | phomemo-d; BLE / USB optional |
+| Phomemo D680BT | Bluetooth Classic | phomemo-d; BLE / USB optional |
+| Phomemo DM170 | Bluetooth Classic | phomemo-d; BLE / USB optional |
+| Phomemo E50 / E50 Pro | Bluetooth Classic | phomemo-d; BLE / USB optional |
+| Phomemo E600S | Bluetooth Classic | phomemo-m; BLE / USB optional |
+| Phomemo E8000 | Bluetooth Classic | phomemo-m; BLE / USB optional |
+| Phomemo E9000 | Bluetooth Classic | phomemo-d; BLE / USB optional |
+| Phomemo F12 | Bluetooth Classic | phomemo-d; BLE / USB optional |
+| Phomemo LM1600 | Bluetooth Classic | phomemo-d; BLE / USB optional |
+| Phomemo LT12 | Bluetooth Classic | phomemo-d; BLE / USB optional |
+| Phomemo M100 | Bluetooth Classic | phomemo-m; BLE / USB optional |
+| Phomemo M108 / M105 / M109 | Bluetooth Classic | phomemo-m; BLE / USB optional |
+| Phomemo M110 | Bluetooth Classic | phomemo-m; BLE / USB optional |
+| Phomemo M120 / M102 / M126 | Bluetooth Classic | phomemo-m; BLE / USB optional |
+| Phomemo M128 | — | Installed system driver required |
+| Phomemo M150 | Bluetooth Classic | phomemo-m; BLE / USB optional |
+| Phomemo M20 Pro | — | Installed system driver required |
+| Phomemo M200 | Bluetooth Classic | phomemo-m; BLE / USB optional |
+| Phomemo M220 | Bluetooth Classic | phomemo-m; BLE / USB optional |
+| Phomemo M221 | Bluetooth Classic | phomemo-m; BLE / USB optional |
+| Phomemo M330 | Bluetooth Classic | phomemo-m; BLE / USB optional |
+| Phomemo M420 / M421 | Bluetooth Classic | phomemo-m; BLE / USB optional |
+| Phomemo M950 | Bluetooth Classic | phomemo-d; BLE / USB optional |
+| Phomemo M960 | Bluetooth Classic | phomemo-d; BLE / USB optional |
+| Phomemo P1000 | Bluetooth Classic | phomemo-d; BLE / USB optional |
+| Phomemo P12 | Bluetooth Classic | phomemo-d; BLE / USB optional |
+| Phomemo P12 Pro | Bluetooth Classic | phomemo-d; BLE / USB optional |
+| Phomemo P15 | Bluetooth Classic | phomemo-d; BLE / USB optional |
+| Phomemo P3100D | Bluetooth Classic | phomemo-d; BLE / USB optional |
+| Phomemo P3100DJ | Bluetooth Classic | phomemo-d; BLE / USB optional |
+| Phomemo P3200 | Bluetooth Classic | phomemo-d; BLE / USB optional |
+| Phomemo P50 | Bluetooth Classic | phomemo-d; BLE / USB optional |
+| Phomemo P780BT | Bluetooth Classic | phomemo-d; BLE / USB optional |
+| Phomemo PM-201 | — | Installed system driver required |
+| Phomemo Q30 | Bluetooth Classic | phomemo-d; BLE / USB optional |
+| Phomemo Q30S | Bluetooth Classic | phomemo-d; BLE / USB optional |
+| Phomemo Q31 | Bluetooth Classic | phomemo-d; BLE / USB optional |
+| Phomemo Q32 | Bluetooth Classic | phomemo-d; BLE / USB optional |
+| Phomemo V30D | Bluetooth Classic | phomemo-d; BLE / USB optional |
 | Other printer (system driver) | — | Installed system driver required |
 
 Unsupported direct protocols are deliberately routed to system printing. For models without a compatible system driver, catalog selection alone cannot enable printing. Additional native families require their own raster/transport implementation and hardware validation.

@@ -1,2 +1,8 @@
 # Limit raw USB access to Supvan's vendor ID; grant the active desktop user access.
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1820", TAG+="uaccess"
+
+# Phomemo USB label printers (usblp and CDC-ACM serial).
+SUBSYSTEM=="usbmisc", ATTRS{idVendor}=="0493", TAG+="uaccess"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="0493", TAG+="uaccess"
+SUBSYSTEM=="usbmisc", ATTRS{idVendor}=="2e3c", TAG+="uaccess"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="2e3c", TAG+="uaccess"

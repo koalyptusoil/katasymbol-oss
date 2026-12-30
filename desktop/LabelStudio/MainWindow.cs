@@ -17,18 +17,18 @@ public sealed partial class MainWindow : Window
     readonly TextBlock status = new()
     {
         TextWrapping = TextWrapping.Wrap,
-        Foreground = Brush("#52634E")
+        Foreground = Brush(UiTheme.Muted)
     };
     readonly TextBlock selectionNote = new()
     {
         FontSize = 12,
-        Foreground = Brush("#687964")
+        Foreground = Brush(UiTheme.Subtle)
     };
     readonly TextBlock modelNote = new()
     {
         TextWrapping = TextWrapping.Wrap,
         FontSize = 12,
-        Foreground = Brush("#687964")
+        Foreground = Brush(UiTheme.Subtle)
     };
     readonly ComboBox models = new()
     {
@@ -42,7 +42,7 @@ public sealed partial class MainWindow : Window
             "Automatic",
             "Bluetooth Classic",
             "Bluetooth LE",
-            "USB HID",
+            "USB",
             "System printer"
         }
 
@@ -60,8 +60,9 @@ public sealed partial class MainWindow : Window
     };
     readonly TextBox target = new()
     {
-        Watermark = OperatingSystem.IsLinux() ? "Bluetooth address, /dev/hidraw… or system:queue" : "system:printer name"
+        Watermark = OperatingSystem.IsLinux() ? "Bluetooth address, /dev/hidraw…, /dev/usb/lp…, /dev/ttyACM… or system:queue" : "system:printer name"
     };
+    readonly TextBlock lengthLabel = Text("Length · mm", 12, UiTheme.Muted);
     readonly NumericUpDown length = Number(10, 300, 40, .5m);
     readonly NumericUpDown height = Number(4, 300, 12, .5m);
     readonly NumericUpDown density = Number(1, 9, 3, 1);
@@ -77,21 +78,54 @@ public sealed partial class MainWindow : Window
         Content = "Auto length · fit text",
         Name = "AutoLength"
     };
-    readonly TextBlock lengthNote = Text("", 11, "#74816D");
+    readonly TextBlock lengthNote = Text("", 11, UiTheme.Subtle);
+    readonly CheckBox cableFlag = new()
+    {
+        Content = "Two-sided cable tag",
+        Name = "CableFlag"
+    };
+    readonly NumericUpDown cableDiameter = new()
+    {
+        Minimum = 1,
+        Maximum = 40,
+        Value = 6,
+        Increment = .5m,
+        FormatString = "0.##",
+        HorizontalAlignment = HorizontalAlignment.Stretch,
+        MinWidth = 80,
+        Name = "CableDiameter"
+    };
+    readonly CheckBox cableMirror = new()
+    {
+        Content = "Same on both sides",
+        Name = "CableFlagMirror",
+        IsChecked = true
+    };
+    readonly CheckBox cableCenterLine = new()
+    {
+        Content = "Print cable center line",
+        Name = "CableFlagCenterLine",
+        IsChecked = true
+    };
+    readonly TextBlock cableNote = Text("", 11, UiTheme.Subtle);
+    StackPanel? cableOptions;
     Action? refreshSizeFields;
     readonly Button print = new()
     {
         Content = "Print label",
-        Padding = new Thickness(24, 12),
-        Background = Brush("#2F6844"),
-        Foreground = Brushes.White
+        Padding = new Thickness(20, 9),
+        Background = Brush(UiTheme.Accent),
+        Foreground = Brushes.White,
+        FontWeight = FontWeight.SemiBold,
+        CornerRadius = new CornerRadius(6)
     };
     readonly List<Button> connectionButtons = [];
     readonly Stack<string> undo = new(), redo = new();
     readonly string[] transports = ["auto", "classic", "ble", "usb", "cups"];
     readonly string settingsPath;
+    IReadOnlyList<BarcodeIssue> barcodeIssues = [];
     string? path;
-    bool loading, dirty, busy, closingApproved;
+    bool loading, dirty, busy, closingApproved, showingBarcodeError;
     string? lastHistory;
     public MainWindow(string? initialPath = null)
     {
@@ -100,7 +134,7 @@ public sealed partial class MainWindow : Window
         Height = 920;
         MinWidth = 1020;
         MinHeight = 720;
-        Background = Brush("#F5F6F1");
+        Background = Brush(UiTheme.ChromeBg);
         settingsPath = AppPaths.SettingsFile;
         loading = true;
         RestorePrinterSettings();
@@ -151,13 +185,33 @@ public sealed partial class MainWindow : Window
 
     void FitObjects()
     {
+        var maxX = document.EditableLengthMm;
         foreach (var o in document.Objects)
         {
-            o.Width = Math.Min(o.Width, document.LengthMm);
+            o.Width = Math.Min(o.Width, maxX);
             o.Height = Math.Min(o.Height, document.HeightMm);
-            o.X = Math.Clamp(o.X, 0, document.LengthMm - o.Width);
+            o.X = Math.Clamp(o.X, 0, maxX - o.Width);
             o.Y = Math.Clamp(o.Y, 0, document.HeightMm - o.Height);
         }
+    }
+
+    void SyncLengthAndCableControls(bool limited)
+    {
+        lengthLabel.Text = document.CableFlag ? "Tag width · mm" : "Length · mm";
+        length.Minimum = document.CableFlag ? 5 : 10;
+        length.Maximum = document.CableFlag ? (decimal)Math.Max(5, (300 - document.CableWrapMm) / 2) : 300;
+        length.Value = (decimal)Math.Clamp(document.CableFlag ? document.FlagLengthMm : document.LengthMm, (double)length.Minimum, (double)length.Maximum);
+        length.IsEnabled = !document.AutoLength;
+        lengthNote.IsVisible = document.AutoLength;
+        lengthNote.Text = limited ? "Maximum 300 mm reached; text may wrap. Check the preview." : "Grows as you type; keeps text size. Adds 2 mm after text. Use continuous tape.";
+
+        cableFlag.IsChecked = document.CableFlag;
+        cableDiameter.Value = (decimal)document.CableDiameterMm;
+        cableMirror.IsChecked = document.CableFlagMirror;
+        cableCenterLine.IsChecked = document.CableFlagCenterLine;
+        if (cableOptions != null)
+            cableOptions.IsVisible = document.CableFlag;
+        cableNote.Text = $"Wrap: {document.CableWrapMm:0.#} mm (π × Ø {document.CableDiameterMm:0.#} mm) · Total tape: {document.LengthMm:0.#} mm";
     }
 
     void RefreshDocument()
@@ -165,11 +219,8 @@ public sealed partial class MainWindow : Window
         bool limited = document.ApplyAutoLength();
         loading = true;
         models.SelectedItem = document.Profile;
-        length.Value = (decimal)document.LengthMm;
+        SyncLengthAndCableControls(limited);
         autoLength.IsChecked = document.AutoLength;
-        length.IsEnabled = !document.AutoLength;
-        lengthNote.IsVisible = document.AutoLength;
-        lengthNote.Text = limited ? "Maximum 300 mm reached; text may wrap. Check the preview." : "Grows as you type; keeps text size. Adds 2 mm after text. Use continuous tape.";
         height.Maximum = (decimal)(document.Profile.MaxHeightMm);
         height.Value = (decimal)document.HeightMm;
         density.Maximum = document.Profile.DensityMax;
@@ -185,6 +236,6 @@ public sealed partial class MainWindow : Window
     void Error(Exception ex)
     {
         status.Text = ex.Message;
-        status.Foreground = Brush("#9B342A");
+        status.Foreground = Brush(UiTheme.Danger);
     }
 }

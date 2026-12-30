@@ -3,6 +3,7 @@ namespace LabelStudio;
 internal static class AppPaths
 {
     public static string SettingsFile => Path.Combine(ConfigurationDirectory, "e10-studio", "settings.json");
+    public static string TemplatesDirectory => Path.Combine(ConfigurationDirectory, "e10-studio", "templates");
 
     private static string ConfigurationDirectory
     {
