@@ -10,6 +10,28 @@ on all three platforms. Direct Bluetooth Classic, Bluetooth LE, and USB HID
 connections currently use Linux's BlueZ/hidraw interfaces. On Windows and macOS,
 install a compatible printer driver and choose **System printer**.
 
+![Label Studio editor](docs/screenshots/editor.png)
+
+## Screenshots
+
+### Inline text editing and layers
+
+![Inline text editing and layers](docs/screenshots/inline-text-and-layers.png)
+
+Double-click text on the label to edit in place with the caret and selection matching the printed glyphs, while managing borders, visibility, locking, and ordering in the **Layers** panel.
+
+### Automatic label length
+
+![Automatic label length](docs/screenshots/automatic-label-length.png)
+
+Enable **Auto length · fit text** on continuous tape to grow or shrink the label automatically at the selected font size.
+
+### Two-sided cable flag tags
+
+![Two-sided cable flag tag](docs/screenshots/cable-flag-tag.png)
+
+Turn on **Two-sided cable tag** to lay out mirrored front and back tabs around a calculated wrap section (π × Ø) with an optional center alignment line.
+
 ## Design directly on the label
 
 - Add multiple text objects, artwork, and rounded borders.
